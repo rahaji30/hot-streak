@@ -488,11 +488,30 @@ export class Game {
       .map((s, i, arr) => ({ ...s, rank: arr.findIndex((x) => x.balance === s.balance) + 1 }));
   }
 
+  /** Host ends the game early: jump to final results with current balances (an unfinished race doesn't pay out). */
+  endNow(): Ok {
+    if (this.phase === 'FINAL_RESULTS') return fail('The game is already over.');
+    this.phase = 'FINAL_RESULTS';
+    return { ok: true };
+  }
+
+  /** Host correction: give or take points. Balances never go below 0. */
+  adjustBalance(playerId: string, delta: number): Ok {
+    const p = this.player(playerId);
+    if (!p) return fail('That player is not in this game.');
+    const d = Math.trunc(Number(delta));
+    if (!Number.isFinite(d) || d === 0) return fail('Enter a number of points.');
+    p.balance = Math.max(0, p.balance + d);
+    return { ok: true };
+  }
+
   /** Remove a player mid-game (host kicked them). Their tickets stay unowned for payout purposes. */
   removePlayer(playerId: string) {
     this.players = this.players.filter((p) => p.id !== playerId);
     this.draftOrder = this.draftOrder.filter((id, i) => i < this.draftIndex || id !== playerId);
     this.submissions.delete(playerId);
+    this.liveBets = this.liveBets.filter((b) => b.playerId !== playerId);
+    for (const [id, o] of this.owned) if (o.playerId === playerId) this.owned.delete(id);
     if (this.phase === 'DRAFT' && (this.draftIndex >= this.draftOrder.length || this.availableTicketIds().length === 0)) this.phase = 'CARD_SUBMIT';
   }
 }

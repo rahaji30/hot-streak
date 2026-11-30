@@ -55,6 +55,7 @@ export class GameSession {
   game: Game | null = null;
   deadline: number | null = null;
   speed: Speed = 'normal';
+  paused = false;
   liveDone = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private botTimers: ReturnType<typeof setTimeout>[] = [];
@@ -102,6 +103,44 @@ export class GameSession {
     return { ok: true };
   }
 
+  /** Pause stops every timer and the race. Resume restarts the current step's timer from the top. */
+  setPaused(paused: boolean): Ok {
+    if (!this.game) return { ok: false, message: 'No game running.' };
+    if (this.game.phase === 'FINAL_RESULTS') return { ok: false, message: 'The game is over.' };
+    this.paused = paused;
+    if (paused) {
+      this.clearTimers();
+      this.deadline = null;
+      this.onChange();
+    } else this.enter();
+    return { ok: true };
+  }
+
+  endNow(): Ok {
+    const g = this.game;
+    if (!g) return { ok: false, message: 'No game running.' };
+    const r = g.endNow();
+    if (r.ok) {
+      this.paused = false;
+      this.enter();
+    }
+    return r;
+  }
+
+  adjust(playerId: string, delta: number): Ok {
+    const g = this.game;
+    if (!g) return { ok: false, message: 'No game running.' };
+    const r = g.adjustBalance(playerId, delta);
+    if (r.ok) {
+      // Final standings are computed once; refresh them if the host corrects points afterwards.
+      if (g.phase === 'FINAL_RESULTS') {
+        this.finalStandings = null;
+        this.enter();
+      } else this.onChange();
+    }
+    return r;
+  }
+
   setSpeed(speed: Speed) {
     this.speed = speed === 'fast' ? 'fast' : 'normal';
     this.onChange();
@@ -146,9 +185,19 @@ export class GameSession {
   }
 
   removePlayer(playerId: string) {
-    if (!this.game) return;
-    this.game.removePlayer(playerId);
+    const g = this.game;
+    if (!g) return;
+    g.removePlayer(playerId);
+    this.liveDone.delete(playerId);
+    if (this.finalStandings) this.finalStandings = null;
+    // If we were only waiting on them, move on.
+    if (g.phase === 'CARD_SUBMIT' && g.allSubmitted && !this.paused) {
+      g.startRace();
+    }
     this.enter();
+    if (g.phase === 'FOLD_INTERMISSION' && !this.paused && this.humans().every((p) => this.liveDone.has(p.id) || !p.connected)) {
+      this.schedule(800, () => (g.phase === 'FOLD_INTERMISSION' && g.closeLive(), this.enter()));
+    }
   }
 
   /** A player reconnected / disconnected: re-evaluate who we're waiting on. */
@@ -162,6 +211,12 @@ export class GameSession {
     if (!g || this.disposed) return;
     this.clearTimers();
     this.room.phase = g.phase;
+    if (this.paused && g.phase !== 'FINAL_RESULTS') {
+      this.deadline = null;
+      this.onChange();
+      return;
+    }
+    if (g.phase === 'FINAL_RESULTS') this.paused = false;
     const t = this.timing;
     switch (g.phase) {
       case 'PREVIEW':
@@ -260,10 +315,12 @@ export class GameSession {
   }
 
   private setDeadline(ms: number, fn: () => void) {
+    if (this.paused) return;
     this.deadline = this.now() + ms;
     this.schedule(ms, fn);
   }
   private schedule(ms: number, fn: () => void) {
+    if (this.paused) return;
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -271,7 +328,8 @@ export class GameSession {
     }, ms);
   }
   private later(ms: number, fn: () => void) {
-    this.botTimers.push(setTimeout(() => !this.disposed && fn(), ms));
+    if (this.paused) return;
+    this.botTimers.push(setTimeout(() => !this.disposed && !this.paused && fn(), ms));
   }
   private clearTimers() {
     if (this.timer) clearTimeout(this.timer);
@@ -318,6 +376,7 @@ export class GameSession {
       deadline: this.deadline,
       serverNow: this.now(),
       speed: this.speed,
+      paused: this.paused,
       mascots: g.config.mascots,
       track: g.config.track,
       balances: Object.fromEntries(g.players.map((p) => [p.id, p.balance])),

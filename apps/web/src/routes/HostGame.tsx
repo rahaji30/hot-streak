@@ -4,6 +4,7 @@ import type { EmoteMessage, MascotId, MascotState, PublicGame, RaceEvent, RoomSn
 import { Avatar, Badge, Button, Caricature, EmoteBurst, Heading, Leaderboard, RaceCard, RaceTrack, Text, TicketCard, TimerRing, mascotColor, pct, useEmoteQueue } from '@hs/ui';
 import { commentary, lastFlipEvents, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
 import { play, setSound, soundOn } from '../lib/sound';
+import { useConfirm } from '../lib/confirm';
 import type { HsSocket } from '../lib/socket';
 import { Wordmark } from './Host';
 
@@ -13,6 +14,7 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
   const players = usePlayers(room);
   const act: Act = (e) => socket.emit(e);
   const [sound, setSoundState] = useState(soundOn());
+  const [menu, setMenu] = useState(false);
   const secs = useCountdown(game?.deadline, game?.serverNow);
   const queue = useEmoteQueue();
   const seen = useRef(0);
@@ -54,6 +56,14 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
         {secs !== null && <TimerRing seconds={secs} total={Math.max(secs, 30)} size={56} />}
         <Button variant="ghost" size="sm" onClick={() => setSoundState(setSound(!sound))} aria-pressed={sound}>
           {sound ? 'Sound on' : 'Sound off'}
+        </Button>
+        {game && phase !== 'FINAL_RESULTS' && (
+          <Button variant="secondary" size="sm" onClick={() => socket.emit('host:pause', !game.paused)}>
+            {game.paused ? 'Resume' : 'Pause'}
+          </Button>
+        )}
+        <Button variant="secondary" size="sm" onClick={() => setMenu(true)} aria-haspopup="dialog">
+          Host controls
         </Button>
       </div>
     </header>
@@ -177,7 +187,14 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
       {header}
       {body}
       <footer className="tv__controls">{controls}</footer>
+      {game?.paused && (
+        <div className="paused" role="status">
+          <Heading level={2} scale="tv" size="hero">Paused</Heading>
+          <Button size="tv" onClick={() => socket.emit('host:pause', false)}>Resume</Button>
+        </div>
+      )}
       <EmoteBurst emotes={queue.emotes} players={players} />
+      {menu && <HostMenu room={room} game={game} socket={socket} onClose={() => setMenu(false)} />}
     </main>
   );
 }
@@ -501,5 +518,97 @@ function Final({ game, players }: { game: PublicGame; players: Players }) {
         rows={st.map((s) => ({ id: s.playerId, name: s.name, seat: players[s.playerId]?.seat ?? 0, avatar: players[s.playerId]?.avatar, balance: s.balance, note: s.fortune }))}
       />
     </section>
+  );
+}
+
+/** Host-only admin panel: game controls and per-player tools, usable at any point. */
+function HostMenu({ room, game, socket, onClose }: { room: RoomSnapshot; game: PublicGame | null; socket: HsSocket; onClose: () => void }) {
+  const { confirm, dialog } = useConfirm('tv');
+  const [notice, setNotice] = useState<string | null>(null);
+  const done = (msg?: string) => (r: { ok: boolean; message?: string }) => setNotice(r.ok ? msg ?? null : r.message ?? 'That did not work.');
+  const inGame = !!game && room.phase !== 'AVATARS';
+  const over = game?.phase === 'FINAL_RESULTS';
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const restart = async () => {
+    if (await confirm({ title: 'Restart the whole game?', body: 'Everyone stays, avatars are kept, points go back to 0 and you start again from race 1.', confirmLabel: 'Restart game', danger: true }))
+      socket.emit('host:restart', (r) => (r.ok ? onClose() : done()(r)));
+  };
+  const endNow = async () => {
+    if (await confirm({ title: 'End the game now?', body: 'Skip straight to final results with everyone’s current points. A race in progress won’t pay out.', confirmLabel: 'End game', danger: true }))
+      socket.emit('host:endGame', (r) => (r.ok ? onClose() : done()(r)));
+  };
+  const toLobby = async () => {
+    if (await confirm({ title: 'Back to the lobby?', body: 'This ends the current game. Everyone stays in the room and can play again.', confirmLabel: 'Back to lobby', danger: true }))
+      socket.emit('host:backToLobby', () => onClose());
+  };
+  const remove = async (id: string, name: string) => {
+    if (await confirm({ title: `Remove ${name}?`, body: inGame ? 'They leave the game right away and can’t rejoin this room. The game carries on without them.' : 'They leave the room and can’t rejoin it.', confirmLabel: 'Remove player', danger: true }))
+      socket.emit('host:kick', id, done(`${name} was removed.`));
+  };
+  const adjust = (id: string, delta: number) => socket.emit('host:adjust', { playerId: id, delta }, done());
+
+  return (
+    <div className="hmenu" role="presentation" onClick={onClose}>
+      <div className="hmenu__panel" role="dialog" aria-modal="true" aria-labelledby="hmenu-title" onClick={(e) => e.stopPropagation()}>
+        <div className="hmenu__head">
+          <Heading level={2} scale="tv" size="title" id="hmenu-title">Host controls</Heading>
+          <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+        </div>
+        {notice && <p className="hmenu__notice" role="status">{notice}</p>}
+
+        <section className="hmenu__section" aria-label="Game">
+          <div className="hmenu__actions">
+            {inGame && !over && (
+              <Button variant="secondary" onClick={() => socket.emit('host:pause', !game!.paused, done())}>
+                {game!.paused ? 'Resume game' : 'Pause game'}
+              </Button>
+            )}
+            {inGame && !over && game!.phase !== 'RACE' && (
+              <Button variant="secondary" onClick={() => socket.emit('host:continue', done())}>Skip to next step</Button>
+            )}
+            {room.phase === 'AVATARS' && room.players.length < room.maxPlayers && (
+              <Button variant="secondary" onClick={() => socket.emit('host:addBot', done('Computer player added.'))}>Add computer player</Button>
+            )}
+            <Button variant="secondary" onClick={restart}>Restart game</Button>
+            {inGame && !over && <Button variant="secondary" onClick={endNow}>End game now</Button>}
+            <Button variant="ghost" onClick={toLobby}>Back to lobby</Button>
+          </div>
+        </section>
+
+        <section className="hmenu__section" aria-label="Players">
+          <Text scale="tv" size="label" tone="secondary">Players</Text>
+          <ul className="hmenu__players">
+            {room.players.map((p) => {
+              const inThisGame = !!game?.playerIds.includes(p.id);
+              return (
+                <li key={p.id}>
+                  <Avatar name={p.name} seat={p.seat} size={48} avatar={p.avatar} away={!p.connected} />
+                  <span className="hmenu__name">
+                    <b>{p.name}</b>
+                    <small>{p.isBot ? 'Computer' : p.connected ? 'Connected' : 'Away'}{inGame && !inThisGame ? ', watching (joined late)' : ''}</small>
+                  </span>
+                  {inGame && inThisGame && (
+                    <span className="hmenu__points">
+                      <Button variant="ghost" size="sm" onClick={() => adjust(p.id, -5)} aria-label={`Take 5 points from ${p.name}`}>−5</Button>
+                      <Button variant="ghost" size="sm" onClick={() => adjust(p.id, -1)} aria-label={`Take 1 point from ${p.name}`}>−1</Button>
+                      <b>{game!.balances[p.id] ?? 0}</b>
+                      <Button variant="ghost" size="sm" onClick={() => adjust(p.id, 1)} aria-label={`Give 1 point to ${p.name}`}>+1</Button>
+                      <Button variant="ghost" size="sm" onClick={() => adjust(p.id, 5)} aria-label={`Give 5 points to ${p.name}`}>+5</Button>
+                    </span>
+                  )}
+                  <Button variant="danger" size="sm" onClick={() => remove(p.id, p.name)}>Remove</Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {dialog}
+      </div>
+    </div>
   );
 }

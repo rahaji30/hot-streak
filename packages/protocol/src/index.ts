@@ -132,6 +132,8 @@ export interface PublicGame {
   deadline: number | null;
   serverNow: number;
   speed: Speed;
+  /** Host paused the game: timers and the race stop until resumed. */
+  paused: boolean;
   mascots: MascotDef[];
   track: TrackConfig;
   balances: Record<string, number>;
@@ -214,6 +216,13 @@ export interface ClientToServerEvents {
   'host:playAgain': (ack?: AckFn) => void;
   'host:addBot': (ack?: AckFn) => void;
   'host:speed': (speed: Speed, ack?: AckFn) => void;
+  'host:pause': (paused: boolean, ack?: AckFn) => void;
+  /** Start a brand-new game with everyone currently in the room (balances reset). */
+  'host:restart': (ack?: AckFn) => void;
+  /** Jump straight to final results with current points. */
+  'host:endGame': (ack?: AckFn) => void;
+  /** Give or take points from one player. */
+  'host:adjust': (req: { playerId: string; delta: number }, ack?: AckFn) => void;
   'host:close': (ack?: AckFn) => void;
 
   'player:join': (req: { code: string; name: string; token?: string }, ack: AckFn<PlayerJoinResult>) => void;

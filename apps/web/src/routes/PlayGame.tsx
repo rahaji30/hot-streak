@@ -191,6 +191,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
         <b>{self?.name}</b>
         <Badge tone="neutral">{g.balances[playerId] ?? 0} points</Badge>
       </div>
+      {g.paused && <div className="perror perror--pause" role="status">Paused by the host</div>}
       {error && <div className="perror" role="alert">{error}</div>}
       {screen}
       {emoteBar}

@@ -60,7 +60,15 @@ Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a
 | Who put in what | Everyone's secret card and what it did | Your card |
 | Final | Champion, leaderboard, fortunes | Your rank and fortune |
 
-**Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Lock room, remove a player, add computer players, play again, back to lobby. Sound starts off (browsers require a click); turn it on from the top bar.
+**Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Sound starts off (browsers require a click); turn it on from the top bar.
+
+The **Host controls** button (top right, any time during a game) opens an admin panel:
+- **Pause / Resume** the whole game (also in the top bar). Timers and the race stop, and phones show "Paused by the host". Resuming restarts the current step's timer.
+- **Skip to next step**, **Restart game** (same players and avatars, points back to 0, race 1), **End game now** (straight to final results with current points), **Back to lobby**.
+- **Players:** give or take points (−5, −1, +1, +5) and **Remove** anyone. A removed player leaves right away, can't rejoin that room, and the game carries on without them; if everyone else was waiting on them, it moves on.
+- **Add computer player** while people are making avatars.
+
+In the lobby: lock the room, remove a player (✕ on their tile), add computer players, start a new room.
 
 **Refreshes are safe:** a phone or the TV can refresh, lock or drop Wi‑Fi mid-game and comes back to the same seat. A player who's away gets their draft pick and bets made for them, so the game never stalls.
 
@@ -109,7 +117,7 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 ```bash
 pnpm dev                        # server :3000 + Vite :5173 with hot reload (QR points at :5173)
 HS_TIMING=quick pnpm start      # every timer 4× faster, for testing a whole game quickly
-pnpm test                       # engine (32) + server (23) tests, incl. a full 3-race game over sockets
+pnpm test                       # engine (32) + server (24) tests, incl. a full 3-race game over sockets
 pnpm typecheck
 ```
 
