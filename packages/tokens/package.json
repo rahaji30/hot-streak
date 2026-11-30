@@ -1,0 +1,15 @@
+{
+  "name": "@hs/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./src/tokens.json"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs --check",
+    "typecheck": "true"
+  }
+}

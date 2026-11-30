@@ -1,0 +1,42 @@
+/* Live demo harness. The screens inside use the real app + UI styles. */
+.demo { grid-template-columns: minmax(0, 1fr); max-width: 1400px; margin: 0 auto; padding: clamp(16px, 3vw, 40px) clamp(14px, 3vw, 40px) 64px; display: grid; gap: clamp(20px, 3vw, 36px); }
+.demo__head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 48px); align-items: end; }
+.demo__title { margin: 0; font: 800 clamp(30px, 4vw, 48px)/1.02 var(--hs-type-family-display); font-stretch: 80%; letter-spacing: -0.02em; text-wrap: balance; }
+.demo__lede { margin: 10px 0 0; color: var(--hs-text-secondary); max-width: 60ch; }
+.demo__try { margin: 0; padding: var(--hs-space-inset-md) var(--hs-space-inset-md) var(--hs-space-inset-md) 34px; border-radius: var(--hs-radius-card); background: var(--hs-surface-raised); color: var(--hs-text-secondary); display: grid; gap: 6px; font-size: 15px; }
+.demo__try li::marker { color: var(--hs-action-primary); }
+.demo__label { display: flex; align-items: baseline; gap: var(--hs-space-inline-md); margin-bottom: var(--hs-space-stack-sm); font-weight: 700; color: var(--hs-text-secondary); }
+.demo__link {
+  border: 0; background: none; padding: 6px 4px; min-height: 36px; cursor: pointer;
+  font: 700 14px var(--hs-type-family-body); color: var(--hs-action-primary); text-decoration: underline; text-underline-offset: 3px;
+}
+.demo__link[aria-pressed='true'] { color: var(--hs-status-warning); }
+
+.tvframe { position: relative; width: 100%; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 6px var(--hs-surface-sunken), 0 0 0 8px var(--hs-border-subtle); }
+.tvframe__inner { container-type: inline-size; position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.tvframe__inner .tv { min-height: 1080px; height: 1080px; }
+
+.demo__phonebar { display: flex; flex-wrap: wrap; gap: var(--hs-space-inline-sm); margin-bottom: var(--hs-space-stack-md); }
+.demo__empty { margin: 0; padding: var(--hs-space-inset-lg); border: 2px dashed var(--hs-border-subtle); border-radius: var(--hs-radius-card); color: var(--hs-text-muted); text-align: center; }
+.demo__row { display: flex; gap: var(--hs-space-inline-md); overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; }
+.phoneframe { margin: 0; flex: none; width: 340px; display: grid; gap: 6px; scroll-snap-align: start; }
+.phoneframe__screen {
+  position: relative; height: 640px; overflow-y: auto; overflow-x: hidden;
+  border-radius: 28px; background: var(--hs-surface-base);
+  box-shadow: 0 0 0 8px var(--hs-surface-sunken), 0 0 0 10px var(--hs-border-subtle);
+  transform: translateZ(0); /* makes fixed-position dialogs stay inside the phone */
+}
+.phoneframe__screen .phone { min-height: 100%; }
+.phoneframe__screen .confirm { position: absolute; }
+.phoneframe__nowifi {
+  position: absolute; top: 10px; right: 12px; z-index: 30; padding: 4px 10px; border-radius: var(--hs-radius-chip);
+  background: var(--hs-status-warning); color: var(--hs-text-inverse); font-weight: 700; font-size: 13px;
+}
+.phoneframe__controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 4px 0; }
+.phoneframe__name { font-weight: 700; color: var(--hs-text-secondary); margin-right: auto; }
+.demo__foot { margin: 0; color: var(--hs-text-muted); font-size: 14px; max-width: 70ch; }
+
+@media (max-width: 760px) { .demo__head { grid-template-columns: 1fr; } }
+
+.demo > *, .demo__head > * { min-width: 0; }
+body:has(.demo) { overflow-x: clip; }
