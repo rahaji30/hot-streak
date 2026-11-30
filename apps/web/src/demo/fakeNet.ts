@@ -4,6 +4,7 @@
 // 'connect' / 'disconnect' events, acks, and auto-reconnect after a network drop.
 import { attachLobby, type LobbyIo, type LobbySocket, type SocketData } from '../../../server/src/handlers';
 import { RoomManager, DEFAULT_CONFIG } from '../../../server/src/rooms';
+import { DEFAULT_TIMING, type Timing } from '../../../server/src/session';
 import type { HsSocket } from '../lib/socket';
 
 type Fn = (...args: any[]) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -47,7 +48,9 @@ export class FakeNetwork implements LobbyIo {
   sockets = { sockets: { get: (id: string) => this.conns.get(id) } };
 
   constructor(joinBase: string) {
-    const lobby = attachLobby(this, this.rooms, joinBase);
+    // Demo runs a bit faster than a real game night; the host can still skip any timer.
+    const timing = Object.fromEntries(Object.entries(DEFAULT_TIMING).map(([k, v]) => [k, Math.round(v * 0.6)])) as unknown as Timing;
+    const lobby = attachLobby(this, this.rooms, joinBase, { timing, oddsSims: 600 });
     this.sweeper = setInterval(lobby.sweep, 5_000);
   }
   dispose() {

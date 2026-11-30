@@ -422,7 +422,7 @@ export class Game {
       for (const b of this.liveBets.filter((x) => x.playerId === p.id)) {
         const yes = this.liveOutcome(b);
         const won = b.side === 'yes' ? yes : !yes;
-        const amount = won ? Math.round(b.stake * (b.multiple - 1)) : -b.stake;
+        const amount = won ? Math.max(1, Math.round(b.stake * (b.multiple - 1))) : -b.stake; // a win always pays at least 1
         lines.push({ label: `Live: ${b.question} (${b.stake} at ${b.multiple}×)`, amount, detail: won ? 'Won' : 'Lost' });
       }
       const delta = lines.reduce((s, l) => s + l.amount, 0);

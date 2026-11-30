@@ -1,0 +1,505 @@
+// TV screens from avatars to final results. Everyone watches this; phones are the controllers.
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { EmoteMessage, MascotId, MascotState, PublicGame, RaceEvent, RoomSnapshot } from '@hs/protocol';
+import { Avatar, Badge, Button, Caricature, EmoteBurst, Heading, Leaderboard, RaceCard, RaceTrack, Text, TicketCard, TimerRing, mascotColor, pct, useEmoteQueue } from '@hs/ui';
+import { commentary, lastFlipEvents, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
+import { play, setSound, soundOn } from '../lib/sound';
+import type { HsSocket } from '../lib/socket';
+import { Wordmark } from './Host';
+
+type Act = (event: 'host:continue' | 'host:playAgain' | 'host:backToLobby') => void;
+
+export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; game: PublicGame | null; socket: HsSocket; emotes: EmoteMessage[] }) {
+  const players = usePlayers(room);
+  const act: Act = (e) => socket.emit(e);
+  const [sound, setSoundState] = useState(soundOn());
+  const secs = useCountdown(game?.deadline, game?.serverNow);
+  const queue = useEmoteQueue();
+  const seen = useRef(0);
+  useEffect(() => {
+    for (const e of emotes.slice(seen.current)) queue.push(e);
+    seen.current = emotes.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emotes]);
+
+  // Sound effects follow the race log.
+  const logLen = game?.race?.log.length ?? 0;
+  const prevLen = useRef(logLen);
+  useEffect(() => {
+    if (!game?.race) return void (prevLen.current = 0);
+    const fresh = game.race.log.slice(prevLen.current);
+    prevLen.current = game.race.log.length;
+    const types = new Set(fresh.map((e) => e.type));
+    if (types.has('FINISHED')) play('finish');
+    else if (types.has('DQ')) play('dq');
+    else if (types.has('COLLIDED')) play('crash');
+    else if (types.has('FELL')) play('fall');
+    else if (types.has('TRACK_FOLDED')) play('fold');
+    else if (types.has('MOVED')) play('move');
+    else if (types.has('CARD_FLIPPED')) play('flip');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logLen]);
+  useEffect(() => {
+    if (game?.phase === 'FOLD_INTERMISSION') play('bell');
+    if (game?.phase === 'FINAL_RESULTS') play('win');
+  }, [game?.phase]);
+
+  // Follow the game's own phase: room and game updates can arrive in either order.
+  const phase = room.phase === 'AVATARS' || !game ? room.phase : game.phase;
+  const header = (
+    <header className="tv__bar">
+      <Wordmark />
+      <div className="tv__status">
+        {game && phase !== 'FINAL_RESULTS' && <Badge tone="neutral">Race {game.raceNo} of {game.races}</Badge>}
+        {secs !== null && <TimerRing seconds={secs} total={Math.max(secs, 30)} size={56} />}
+        <Button variant="ghost" size="sm" onClick={() => setSoundState(setSound(!sound))} aria-pressed={sound}>
+          {sound ? 'Sound on' : 'Sound off'}
+        </Button>
+      </div>
+    </header>
+  );
+
+  let body: ReactNode = null;
+  let controls: ReactNode = null;
+
+  if (phase === 'AVATARS' || !game) {
+    const ready = room.players.filter((p) => p.avatar).length;
+    body = (
+      <section className="tvg tvg--avatars">
+        <div>
+          <Heading level={1} scale="tv" size="hero">Make your racer</Heading>
+          <Text scale="tv" tone="secondary">Grab your phone: snap a selfie, tweak your cartoon, pick a jersey. Four of you will be suited up as mascots each race.</Text>
+        </div>
+        <ul className="avatars">
+          {room.players.map((p) => (
+            <li key={p.id} className={`avatars__item${p.avatar ? ' is-ready' : ''}`} style={{ ['--seat' as string]: `var(--hs-player-seat-${(p.seat % 8) + 1})` } as CSSProperties}>
+              <div className="avatars__pic">{p.avatar ? <Caricature a={p.avatar} /> : <span className="avatars__wait">Working on it…</span>}</div>
+              <span className="avatars__name">{p.name}{p.isBot ? ' (computer)' : ''}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+    controls = (
+      <>
+        <Button variant="ghost" size="tv" onClick={() => act('host:backToLobby')}>Back to lobby</Button>
+        <span className="tv__spacer" />
+        <Text as="span" scale="tv" size="label" tone="muted">{ready} of {room.players.length} racers ready</Text>
+        <Button size="tv" onClick={() => act('host:continue')}>Start race 1</Button>
+      </>
+    );
+  } else if (phase === 'PREVIEW') {
+    body = <Scouting game={game} players={players} />;
+    controls = (
+      <>
+        <Text as="span" scale="tv" size="label" tone="secondary">Players: check your 3 secret cards on your phone.</Text>
+        <span className="tv__spacer" />
+        <Button size="tv" onClick={() => act('host:continue')}>Start the draft</Button>
+      </>
+    );
+  } else if (phase === 'DRAFT') {
+    body = <Draft game={game} players={players} secs={secs} />;
+    controls = (
+      <>
+        <Text as="span" scale="tv" size="label" tone="secondary">Snake draft: 2 tickets each. Pick on your phone.</Text>
+        <span className="tv__spacer" />
+        <Button variant="secondary" size="tv" onClick={() => act('host:continue')}>Pick for them</Button>
+      </>
+    );
+  } else if (phase === 'CARD_SUBMIT') {
+    body = (
+      <section className="tvg">
+        <div>
+          <Heading level={1} scale="tv" size="hero">Place your bets</Heading>
+          <Text scale="tv" tone="secondary">
+            On your phone: choose Safe or Risky for each ticket{game.raceNo === game.races ? ', double one of them (final race!)' : ''}, then slip one secret card into the deck.
+          </Text>
+        </div>
+        <ul className="lockins">
+          {game.playerIds.map((id) => {
+            const p = players[id];
+            const done = game.submitted.includes(id);
+            return (
+              <li key={id} className={`lockins__item${done ? ' is-done' : ''}`}>
+                <Avatar name={p?.name ?? '?'} seat={p?.seat} size={88} avatar={p?.avatar} />
+                <span className="lockins__name">{p?.name}</span>
+                <Badge tone={done ? 'online' : 'away'}>{done ? 'Locked in' : 'Thinking…'}</Badge>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+    controls = (
+      <>
+        <span className="tv__spacer" />
+        <Button size="tv" onClick={() => act('host:continue')}>Start the race now</Button>
+      </>
+    );
+  } else if ((phase === 'RACE' || phase === 'FOLD_INTERMISSION') && game.race) {
+    body = <RaceView game={game} players={players} secs={secs} />;
+    controls = (
+      <>
+        <SpeedToggle game={game} socket={socket} />
+        <span className="tv__spacer" />
+        {phase === 'FOLD_INTERMISSION' && <Button size="tv" onClick={() => act('host:continue')}>Close betting</Button>}
+      </>
+    );
+  } else if (phase === 'PAYOUT' && game.result) {
+    body = <Payout game={game} players={players} />;
+    controls = (
+      <>
+        <span className="tv__spacer" />
+        <Button size="tv" onClick={() => act('host:continue')}>Who put in what?</Button>
+      </>
+    );
+  } else if (phase === 'CARD_REVEAL' && game.result) {
+    body = <Reveal game={game} players={players} />;
+    controls = (
+      <>
+        <span className="tv__spacer" />
+        <Button size="tv" onClick={() => act('host:continue')}>{game.raceNo < game.races ? `On to race ${game.raceNo + 1}` : 'Final results'}</Button>
+      </>
+    );
+  } else if (phase === 'FINAL_RESULTS') {
+    body = <Final game={game} players={players} />;
+    controls = (
+      <>
+        <Button variant="ghost" size="tv" onClick={() => act('host:backToLobby')}>Back to lobby</Button>
+        <span className="tv__spacer" />
+        <Button size="tv" onClick={() => act('host:playAgain')}>Play again</Button>
+      </>
+    );
+  }
+
+  return (
+    <main className="tv tv--game">
+      {header}
+      {body}
+      <footer className="tv__controls">{controls}</footer>
+      <EmoteBurst emotes={queue.emotes} players={players} />
+    </main>
+  );
+}
+
+type Players = ReturnType<typeof usePlayers>;
+
+function SpeedToggle({ game, socket }: { game: PublicGame; socket: HsSocket }) {
+  return (
+    <div className="hs-toggle" role="radiogroup" aria-label="Race speed">
+      {(['normal', 'fast'] as const).map((s) => (
+        <button key={s} role="radio" aria-checked={game.speed === s} className={`hs-toggle__opt${game.speed === s ? ' is-on hs-toggle__opt--safe' : ''}`} onClick={() => socket.emit('host:speed', s)}>
+          {s === 'normal' ? 'Normal speed' : 'Fast'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MascotBadge({ game, id, players, big }: { game: PublicGame; id: MascotId; players: Players; big?: boolean }) {
+  const pid = game.suited[id];
+  const p = pid ? players[pid] : undefined;
+  return (
+    <span className={`mbadge${big ? ' mbadge--big' : ''}`} style={{ ['--mascot' as string]: mascotColor(game.mascots, id) } as CSSProperties}>
+      <span className="mbadge__face">{p?.avatar ? <Caricature a={p.avatar} crop="head" /> : null}</span>
+      <span className="mbadge__text">
+        <b>{mName(game, id)}</b>
+        {p && <small>{p.name} in the suit</small>}
+      </span>
+    </span>
+  );
+}
+
+function Scouting({ game, players }: { game: PublicGame; players: Players }) {
+  const byOwner = (o: string) => game.faceUp.filter((c) => c.owner === o);
+  const sideTickets = game.tickets.filter((t) => t.kind === 'side');
+  return (
+    <section className="tvg tvg--scout">
+      <div className="scout__head">
+        <Heading level={1} scale="tv" size="title">Race {game.raceNo}: scouting report</Heading>
+        <Text scale="tv" tone="secondary">
+          Face-up cards in the deck, plus a starter each and {game.secretCount} secret {game.secretCount === 1 ? 'card' : 'cards'} from you. Odds from 1,000 simulated races.
+        </Text>
+      </div>
+      <div className="scout__mascots">
+        {game.mascots.map((m) => (
+          <div key={m.id} className="scout__col">
+            <MascotBadge game={game} id={m.id} players={players} big />
+            <div className="scout__odds">
+              <span><b>{pct(game.odds?.win[m.id])}</b> to win</span>
+              <span>{pct(game.odds?.top2[m.id])} top 2</span>
+            </div>
+            <div className="scout__cards">
+              {byOwner(m.id).map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="sm" />)}
+              {!byOwner(m.id).length && <Text tone="muted" scale="tv" size="label">No cards showing</Text>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="scout__bottom">
+        <div className="scout__multi">
+          <Text scale="tv" size="label" tone="secondary">Everyone cards</Text>
+          <div className="scout__cards">
+            {byOwner('multi').map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="sm" />)}
+            {Array.from({ length: game.secretCount }, (_, i) => <RaceCard key={`s${i}`} mascots={game.mascots} size="sm" faceDown />)}
+          </div>
+        </div>
+        <div className="scout__side">
+          <Text scale="tv" size="label" tone="secondary">Side bets this race</Text>
+          <ul>
+            {sideTickets.map((t) => (
+              <li key={t.id}><span>{t.text}</span><b>{pct(t.chance)}</b></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Draft({ game, players, secs }: { game: PublicGame; players: Players; secs: number | null }) {
+  const cur = game.draft.current ? players[game.draft.current] : undefined;
+  const owner = (id: string | null) => (id && players[id] ? players[id] : null);
+  return (
+    <section className="tvg tvg--draft">
+      <div className="draft__now">
+        {cur && <Avatar name={cur.name} seat={cur.seat} size={120} avatar={cur.avatar} />}
+        <div>
+          <Heading level={1} scale="tv" size="title">{cur ? `${cur.name} is picking` : 'Draft complete'}</Heading>
+          <Text scale="tv" tone="secondary">{secs !== null ? `${secs} seconds` : ''}</Text>
+        </div>
+        <ol className="draft__order" aria-label="Draft order">
+          {game.draft.order.map((id, i) => {
+            const p = players[id];
+            return (
+              <li key={i} className={i < game.draft.index ? 'is-done' : i === game.draft.index ? 'is-now' : ''}>
+                <Avatar name={p?.name ?? '?'} seat={p?.seat} size={44} avatar={p?.avatar} />
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div className="draft__board">
+        {game.mascots.map((m) => (
+          <div key={m.id} className="draft__stack">
+            <MascotBadge game={game} id={m.id} players={players} />
+            {game.tickets.filter((t) => t.mascot === m.id).map((t) => (
+              <TicketCard key={t.id} t={t} mascots={game.mascots} scale="tv" owner={owner(t.owner)} highlight={t.available} />
+            ))}
+          </div>
+        ))}
+        <div className="draft__stack draft__stack--side">
+          <span className="draft__sidehead">Side bets</span>
+          {game.tickets.filter((t) => t.kind === 'side').map((t) => (
+            <TicketCard key={t.id} t={t} mascots={game.mascots} scale="tv" owner={owner(t.owner)} highlight={t.available} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RaceView({ game, players, secs }: { game: PublicGame; players: Players; secs: number | null }) {
+  const race = game.race!;
+  const lastFlip = [...race.log].reverse().find((e): e is Extract<RaceEvent, { type: 'CARD_FLIPPED' }> => e.type === 'CARD_FLIPPED');
+  const card = lastFlip ? race.cards[lastFlip.cardId] : null;
+  const flips = useMemo(() => {
+    const byFlip = new Map<number, RaceEvent[]>();
+    for (const e of race.log) byFlip.set(e.flip, [...(byFlip.get(e.flip) ?? []), e]);
+    return [...byFlip.entries()].slice(-4).reverse();
+  }, [race.log]);
+  const live = game.phase === 'FOLD_INTERMISSION' ? game.live : null;
+  return (
+    <section className="tvg tvg--race">
+      <RaceTrack mascots={race.mascots} defs={game.mascots} track={game.track} backEdge={race.backEdge} suited={game.suited} players={players} />
+      <div className="race__below">
+        <div className="race__card">
+          <RaceCard card={card} mascots={game.mascots} size="lg" flipKey={lastFlip?.flip ?? 0} />
+          <span className="race__deck">Card {race.flip} • {race.deckLeft} left in the deck • folds {race.foldsDone}/{game.track.foldLines.length}</span>
+        </div>
+        <ol className="race__calls" aria-live="polite">
+          {flips.map(([f, evs], i) => {
+            const lines = commentary(evs, game);
+            if (!lines.length) return null;
+            return (
+              <li key={f} className={i === 0 ? 'is-new' : ''}>
+                {lines.map((l, k) => <span key={k}>{l}</span>)}
+              </li>
+            );
+          })}
+        </ol>
+        <Positions game={game} mascots={race.mascots} />
+      </div>
+      {live && (
+        <div className="fold" role="dialog" aria-label="Live betting">
+          <div className="fold__head">
+            <Heading level={2} scale="tv" size="title">The track folds! Live bets are open</Heading>
+            <Text scale="tv" tone="secondary">High risk, low reward. Bet on your phone. {secs !== null ? `${secs} seconds left.` : ''}</Text>
+          </div>
+          <ul className="fold__markets">
+            {live.markets.map((m) => (
+              <li key={m.id}>
+                <span>{m.question}</span>
+                <b className={m.yes.locked ? 'is-locked' : ''}>Yes {m.yes.locked ? 'locked' : `${m.yes.multiple}×`}</b>
+                <b className={m.no.locked ? 'is-locked' : ''}>No {m.no.locked ? 'locked' : `${m.no.multiple}×`}</b>
+              </li>
+            ))}
+          </ul>
+          <div className="fold__who">
+            {game.playerIds.map((id) => {
+              const p = players[id];
+              return (
+                <span key={id} className={live.done.includes(id) ? 'is-done' : ''}>
+                  <Avatar name={p?.name ?? '?'} seat={p?.seat} size={40} avatar={p?.avatar} />
+                  {live.betCounts[id] ? `${live.betCounts[id]} bet${live.betCounts[id] > 1 ? 's' : ''}` : ''}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Positions({ game, mascots }: { game: PublicGame; mascots: MascotState[] }) {
+  const order = mascots.slice().sort((a, b) => {
+    const rank = (m: MascotState) => (m.status === 'finished' ? 1000 - m.place! : m.status === 'dq' ? -1000 + (4 - m.place!) : m.pos);
+    return rank(b) - rank(a);
+  });
+  return (
+    <ol className="race__pos">
+      {order.map((m) => (
+        <li key={m.id} style={{ ['--mascot' as string]: mascotColor(game.mascots, m.id) } as CSSProperties}>
+          <span className="race__dot" />
+          <b>{mName(game, m.id)}</b>
+          <span>
+            {m.status === 'finished' ? ordinal(m.place!) : m.status === 'dq' ? 'DQ' : `space ${m.pos}`}
+            {m.fallen && m.status === 'racing' ? ', down' : ''}
+            {m.facing === -1 && m.status === 'racing' ? ', turned around' : ''}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Payout({ game, players }: { game: PublicGame; players: Players }) {
+  const r = game.result!;
+  const [replay, setReplay] = useState(false);
+  return (
+    <section className="tvg tvg--payout">
+      <div className="payout__top">
+        <div>
+          <Heading level={1} scale="tv" size="title">Race {r.race} results</Heading>
+          <ol className="podium">
+            {r.standings.map((s) => (
+              <li key={s.mascot} className={`podium__p${s.place}`}>
+                <span className="podium__place">{ordinal(s.place)}{s.status === 'dq' ? ' (DQ)' : ''}</span>
+                <MascotBadge game={game} id={s.mascot} players={players} />
+              </li>
+            ))}
+          </ol>
+          <ul className="sideres">
+            {r.sideBets.map((s) => (
+              <li key={s.id} className={s.happened ? 'is-yes' : ''}>{s.happened ? '✓' : '✗'} {s.text}</li>
+            ))}
+          </ul>
+          <Button variant="secondary" size="sm" onClick={() => setReplay(true)}>Replay the race</Button>
+        </div>
+        <Leaderboard
+          rows={r.players.map((p) => ({
+            id: p.playerId,
+            name: players[p.playerId]?.name ?? '?',
+            seat: players[p.playerId]?.seat ?? 0,
+            avatar: players[p.playerId]?.avatar,
+            balance: p.balanceAfter,
+            delta: p.delta,
+            note: p.lines.map((l) => `${l.label.replace(/ \(.*?ticket\)/, '')}: ${signed(l.amount)}`).join(' • '),
+          }))}
+        />
+      </div>
+      {replay && game.race && <Replay game={game} players={players} onClose={() => setReplay(false)} />}
+    </section>
+  );
+}
+
+/** Re-animates the finished race from its logged snapshots. */
+function Replay({ game, players, onClose }: { game: PublicGame; players: Players; onClose: () => void }) {
+  const snaps = useMemo(() => game.race!.log.filter((e): e is Extract<RaceEvent, { type: 'SNAPSHOT' }> => e.type === 'SNAPSHOT'), [game.race]);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (i >= snaps.length - 1) return;
+    const t = setTimeout(() => setI(i + 1), 450);
+    return () => clearTimeout(t);
+  }, [i, snaps.length]);
+  const snap = snaps[i];
+  const folds = game.race!.log.filter((e) => e.type === 'TRACK_FOLDED' && e.flip <= (snap?.flip ?? 0)) as Extract<RaceEvent, { type: 'TRACK_FOLDED' }>[];
+  return (
+    <div className="replay" role="dialog" aria-label="Race replay">
+      <div className="replay__bar">
+        <Heading level={2} scale="tv" size="title">Replay</Heading>
+        <Text scale="tv" tone="secondary">Card {snap?.flip ?? 0}</Text>
+        <span className="tv__spacer" />
+        <Button variant="secondary" size="sm" onClick={() => setI(0)}>Restart</Button>
+        <Button size="sm" onClick={onClose}>Close</Button>
+      </div>
+      {snap && <RaceTrack mascots={snap.mascots} defs={game.mascots} track={game.track} backEdge={folds.at(-1)?.line ?? 0} suited={game.result?.suited ?? game.suited} players={players} />}
+    </div>
+  );
+}
+
+function Reveal({ game, players }: { game: PublicGame; players: Players }) {
+  const r = game.result!;
+  const cards = game.race?.cards ?? {};
+  return (
+    <section className="tvg">
+      <Heading level={1} scale="tv" size="title">Who put in what</Heading>
+      <ul className="reveal">
+        {r.reveal.map((x) => {
+          const p = players[x.playerId];
+          return (
+            <li key={x.playerId}>
+              <div className="reveal__who">
+                <Avatar name={p?.name ?? '?'} seat={p?.seat} size={64} avatar={p?.avatar} />
+                <b>{p?.name}</b>
+              </div>
+              <RaceCard card={cards[x.cardId]} mascots={game.mascots} size="md" />
+              <div className="reveal__what">
+                {x.flips.length ? (
+                  <>
+                    <span className="reveal__when">Flipped as card {x.flips.join(' and ')}</span>
+                    {x.summary.map((s, i) => <span key={i}>{s}</span>)}
+                  </>
+                ) : (
+                  <span className="reveal__when">Never flipped (burned face down)</span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Final({ game, players }: { game: PublicGame; players: Players }) {
+  const st = game.final?.standings ?? [];
+  const champ = st[0];
+  const cp = champ ? players[champ.playerId] : undefined;
+  return (
+    <section className="tvg tvg--final">
+      <div className="final__champ">
+        {cp?.avatar && <div className="final__pic"><Caricature a={cp.avatar} /></div>}
+        <div>
+          <Text scale="tv" tone="secondary">Champion</Text>
+          <Heading level={1} scale="tv" size="hero">{champ?.name}</Heading>
+          <Text scale="tv">{champ?.balance} points after {game.races} races</Text>
+        </div>
+      </div>
+      <Leaderboard
+        rows={st.map((s) => ({ id: s.playerId, name: s.name, seat: players[s.playerId]?.seat ?? 0, avatar: players[s.playerId]?.avatar, balance: s.balance, note: s.fortune }))}
+      />
+    </section>
+  );
+}

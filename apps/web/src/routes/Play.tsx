@@ -1,7 +1,8 @@
 // Phone screens: enter code → enter name → waiting in the lobby.
 // A refresh, a locked screen or a Wi-Fi blip reclaims the same seat with the token saved in localStorage.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CODE_LENGTH, NAME_MAX, normalizeCode, type JoinErrorCode, type RoomSnapshot } from '@hs/protocol';
+import { CODE_LENGTH, NAME_MAX, normalizeCode, type JoinErrorCode, type PrivateGame, type PublicGame, type RoomSnapshot } from '@hs/protocol';
+import { PlayGame } from './PlayGame';
 import { Badge, Button, Heading, Input, LobbyGrid, ScoreboardCode, Text } from '@hs/ui';
 import { LAST_NAME_KEY, seatKey, type HsSocket, type SavedSeat } from '../lib/socket';
 import { useDevice } from '../lib/device';
@@ -75,6 +76,7 @@ export function PlayScreen({ code }: { code: string }) {
   const [nameError, setNameError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [game, setGame] = useState<{ game: PublicGame | null; me: PrivateGame | null }>({ game: null, me: null });
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -110,6 +112,7 @@ export function PlayScreen({ code }: { code: string }) {
       });
     });
     socket.on('disconnect', () => setOnline(false));
+    socket.on('game:state', (s) => setGame(s));
     socket.on('room:state', (s) => {
       setRoom(s);
       // If the lobby released our seat while we were away, send us back to the name screen.
@@ -245,6 +248,14 @@ export function PlayScreen({ code }: { code: string }) {
   // Joined
   const me = room?.players.find((p) => p.id === view.playerId);
   const started = room && room.phase !== 'LOBBY';
+  if (room && started && socketRef.current) {
+    return (
+      <main className="phone" style={me ? { ['--seat' as string]: `var(--hs-player-seat-${(me.seat % 8) + 1})` } : undefined}>
+        {banner}
+        <PlayGame room={room} game={game.game} me={game.me} playerId={view.playerId} socket={socketRef.current} />
+      </main>
+    );
+  }
   return (
     <main className="phone" style={me ? { ['--seat' as string]: `var(--hs-player-seat-${(me.seat % 8) + 1})` } : undefined}>
       {banner}

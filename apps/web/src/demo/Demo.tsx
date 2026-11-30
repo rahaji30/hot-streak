@@ -97,16 +97,16 @@ export function Demo() {
     <div className="demo">
       <header className="demo__head">
         <div>
-          <h1 className="demo__title">Hot Streak lobby, live</h1>
+          <h1 className="demo__title">Hot Streak, live</h1>
           <p className="demo__lede">
-            The real Phase 1 TV and phone screens, running the real lobby server inside this page over simulated Wi‑Fi. Add phones, then try to break it.
+            The whole game: the real TV and phone screens and the real game server, all running inside this page over simulated Wi‑Fi. Add a phone or two, add computer players on the TV, and play.
           </p>
         </div>
         <ul className="demo__try">
-          <li>Join from a phone, then refresh it: same seat, same color.</li>
-          <li>Turn a phone's Wi‑Fi off and on and watch the TV.</li>
-          <li>Lock the room, remove a player, start the game.</li>
-          <li>Refresh the TV: the room and everyone in it stay.</li>
+          <li>Add a phone and join, then “Add computer player” on the TV.</li>
+          <li>Start the game, build your racer (selfie upload works), then draft and bet.</li>
+          <li>Live bets open when the track folds. Tap emotes during the race.</li>
+          <li>Refresh a phone or the TV mid-game: everyone keeps their seat.</li>
         </ul>
       </header>
 

@@ -2,6 +2,7 @@ import { networkInterfaces } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './server.js';
+import { DEFAULT_TIMING, type Timing } from './session.js';
 
 /** First private IPv4 on the machine, so phones on the same Wi-Fi can reach it. */
 export function lanAddress(): string {
@@ -25,7 +26,11 @@ const joinBase = process.env.PUBLIC_URL ?? `http://${lanAddress()}:${joinPort}`;
 const here = dirname(fileURLToPath(import.meta.url));
 const staticDir = resolve(here, '../../web/dist');
 
-const server = await startServer({ port, joinBase, staticDir });
+// HS_TIMING=quick shortens every timer 4× (handy for testing a whole game fast).
+const timing: Timing = process.env.HS_TIMING === 'quick'
+  ? (Object.fromEntries(Object.entries(DEFAULT_TIMING).map(([k, v]) => [k, Math.round(v / 4)])) as unknown as Timing)
+  : DEFAULT_TIMING;
+const server = await startServer({ port, joinBase, staticDir, timing });
 console.log(`\n  🔥 Hot Streak server on port ${port}`);
 console.log(`  TV:     http://localhost:${joinPort}/host`);
 console.log(`  Phones: ${joinBase}/play  (the QR code on the TV points here)\n`);

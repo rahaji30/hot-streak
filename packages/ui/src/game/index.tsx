@@ -1,0 +1,237 @@
+// Game molecules & organisms: RaceCard, TicketCard, RaceTrack, Leaderboard, EmoteBurst.
+// Presentational only: they take data from the game view and never talk to the server.
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import type { AvatarParams, CardView, EmoteMessage, MascotDef, MascotId, MascotState, TicketView, TrackConfig } from '@hs/protocol';
+import { Avatar, Caricature, cx, PointValue } from '../atoms/index';
+
+const laneVar = (color: string) => `var(--hs-racer-${color})`;
+export const mascotColor = (mascots: MascotDef[], id: MascotId | 'multi') =>
+  id === 'multi' ? 'var(--hs-status-win)' : laneVar(mascots.find((m) => m.id === id)?.color ?? 'lane-1');
+const ordinal = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
+export const pct = (p?: number) => (p === undefined ? '' : `${Math.round(p * 100)}%`);
+
+// ---------- RaceCard (playing card) ----------
+export function RaceCard({ card, mascots, size = 'md', faceDown, flipKey, selected, onClick, dim }: {
+  card?: CardView | null;
+  mascots: MascotDef[];
+  size?: 'sm' | 'md' | 'lg';
+  faceDown?: boolean;
+  /** Changing this replays the flip animation. */
+  flipKey?: string | number;
+  selected?: boolean;
+  onClick?: () => void;
+  dim?: boolean;
+}) {
+  const body = !card || faceDown ? (
+    <span className="hs-card__back" aria-label="Face-down card">?</span>
+  ) : (
+    <>
+      <span className="hs-card__who">{card.owner === 'multi' ? 'Everyone' : mascots.find((m) => m.id === card.owner)?.name}</span>
+      <span className="hs-card__what">{card.owner === 'multi' ? card.label.replace(/^All: /, '') : card.label.replace(/^Start: /, '')}</span>
+      {card.starter && <span className="hs-card__tag">Starter</span>}
+    </>
+  );
+  const style = { ['--card' as string]: card && !faceDown ? mascotColor(mascots, card.owner) : 'var(--hs-border-strong)' } as CSSProperties;
+  const cls = cx('hs-card', `hs-card--${size}`, (!card || faceDown) && 'is-down', selected && 'is-selected', dim && 'is-dim', onClick && 'is-button');
+  return onClick ? (
+    <button key={flipKey} className={cls} style={style} onClick={onClick} aria-pressed={selected}>
+      {body}
+    </button>
+  ) : (
+    <div key={flipKey} className={cx(cls, flipKey !== undefined && 'is-flipping')} style={style}>
+      {body}
+    </div>
+  );
+}
+
+// ---------- TicketCard (bet ticket) ----------
+export function payoutText(t: TicketView, risk: 'safe' | 'risky') {
+  const row = t[risk];
+  if (Array.isArray(row)) return row.map((v, i) => `${ordinal(i + 1)} ${v > 0 ? '+' : ''}${v}`).join('  ');
+  return `Yes ${row.correct > 0 ? '+' : ''}${row.correct}   No ${row.wrong > 0 ? '+' : ''}${row.wrong}`;
+}
+
+export function TicketCard({ t, mascots, owner, onPick, highlight, scale = 'phone', children }: {
+  t: TicketView;
+  mascots: MascotDef[];
+  owner?: { name: string; seat: number; avatar?: AvatarParams | null } | null;
+  onPick?: () => void;
+  highlight?: boolean;
+  scale?: 'phone' | 'tv';
+  children?: ReactNode;
+}) {
+  const color = t.kind === 'mascot' ? mascotColor(mascots, t.mascot!) : 'var(--hs-bet-side)';
+  const title = t.kind === 'mascot' ? mascots.find((m) => m.id === t.mascot)?.name : t.text;
+  const sub = t.kind === 'mascot' ? `${t.stack![0].toUpperCase()}${t.stack!.slice(1)} ticket` : 'Side bet';
+  const content = (
+    <>
+      <span className="hs-ticket__head">
+        <span className="hs-ticket__title">{title}</span>
+        {t.chance !== undefined && (
+          <span className="hs-ticket__chance" title={t.kind === 'mascot' ? 'Chance to win' : 'Chance it happens'}>
+            {pct(t.chance)}
+            <small>{t.kind === 'mascot' ? ' to win' : ' likely'}</small>
+          </span>
+        )}
+      </span>
+      <span className="hs-ticket__sub">{sub}{t.risk ? `, ${t.risk === 'risky' ? 'Risky' : 'Safe'}` : ''}{t.doubled ? ', doubled' : ''}</span>
+      <span className="hs-ticket__row"><b className="hs-ticket__safe">Safe</b>{payoutText(t, 'safe')}</span>
+      <span className="hs-ticket__row"><b className="hs-ticket__risky">Risky</b>{payoutText(t, 'risky')}</span>
+      {owner && (
+        <span className="hs-ticket__owner">
+          <Avatar name={owner.name} seat={owner.seat} size={scale === 'tv' ? 40 : 28} avatar={owner.avatar} />
+          {owner.name}
+        </span>
+      )}
+      {children}
+    </>
+  );
+  const cls = cx('hs-ticket', `hs-ticket--${scale}`, owner && 'is-owned', highlight && 'is-highlight', onPick && 'is-button');
+  const style = { ['--ticket' as string]: color } as CSSProperties;
+  return onPick ? (
+    <button className={cls} style={style} onClick={onPick}>{content}</button>
+  ) : (
+    <div className={cls} style={style}>{content}</div>
+  );
+}
+
+// ---------- RaceTrack ----------
+export interface TrackPlayer { name: string; seat: number; avatar?: AvatarParams | null }
+
+export function RaceTrack({ mascots, defs, track, backEdge, suited, players, highlight, compact }: {
+  mascots: MascotState[];
+  defs: MascotDef[];
+  track: TrackConfig;
+  backEdge: number;
+  suited?: Partial<Record<MascotId, string | null>>;
+  players?: Record<string, TrackPlayer>;
+  /** Mascot ids to draw attention to (e.g. the phone's own bets). */
+  highlight?: MascotId[];
+  compact?: boolean;
+}) {
+  const cols = track.finishSpace + 1; // spaces 0..finish-1 plus the finish zone
+  const colW = 100 / cols;
+  return (
+    <div className={cx('hs-track', compact && 'hs-track--compact')} style={{ ['--cols' as string]: cols, ['--lanes' as string]: track.lanes } as CSSProperties} role="img" aria-label="Race track">
+      <div className="hs-track__grid" aria-hidden="true">
+        {Array.from({ length: track.lanes }, (_, lane) => (
+          <div key={lane} className="hs-track__lane">
+            {Array.from({ length: cols }, (_, s) => {
+              const stars = track.laneStars[String(lane)] ?? track.stars;
+              const isFinish = s === track.finishSpace;
+              return (
+                <span
+                  key={s}
+                  className={cx(
+                    'hs-track__space',
+                    s % 2 === 1 && 'is-alt',
+                    s >= track.finalStretchFrom && !isFinish && 'is-stretch',
+                    isFinish && 'is-finish',
+                    s < backEdge && 'is-folded',
+                    s === track.startSpace && 'is-start',
+                  )}
+                >
+                  {stars.includes(s) && !isFinish && <span className="hs-track__star">★</span>}
+                </span>
+              );
+            })}
+          </div>
+        ))}
+        {track.foldLines.map((f) => (
+          <span key={f} className={cx('hs-track__foldline', f <= backEdge && 'is-done')} style={{ left: `${f * colW}%` }} />
+        ))}
+        {backEdge > 0 && (
+          <span className="hs-track__mat" style={{ width: `${backEdge * colW}%` }}>
+            <span>Folded</span>
+          </span>
+        )}
+      </div>
+      {mascots.map((m) => {
+        const def = defs.find((d) => d.id === m.id)!;
+        const pid = suited?.[m.id];
+        const p = pid ? players?.[pid] : undefined;
+        const left = (Math.min(m.pos, track.finishSpace) + 0.5) * colW;
+        const top = ((m.lane + 0.5) / track.lanes) * 100;
+        return (
+          <div
+            key={m.id}
+            className={cx('hs-mascot', m.fallen && 'is-fallen', m.facing === -1 && 'is-turned', m.status === 'dq' && 'is-dq', m.status === 'finished' && 'is-finished', highlight?.includes(m.id) && 'is-mine')}
+            style={{ left: `${left}%`, top: `${top}%`, ['--mascot' as string]: laneVar(def.color) } as CSSProperties}
+            aria-label={`${def.name}${m.status === 'dq' ? ', disqualified' : m.status === 'finished' ? `, finished ${ordinal(m.place!)}` : ''}`}
+          >
+            <span className="hs-mascot__body">
+              <span className="hs-mascot__ears" />
+              <span className="hs-mascot__face">
+                {p?.avatar ? <Caricature a={p.avatar} crop="head" /> : <span className="hs-mascot__eyes" />}
+              </span>
+            </span>
+            {!compact && <span className="hs-mascot__name">{def.name}{p ? <small> {p.name}</small> : null}</span>}
+            {m.status === 'finished' && <span className="hs-mascot__place">{ordinal(m.place!)}</span>}
+            {m.status === 'dq' && <span className="hs-mascot__dq">DQ</span>}
+            {m.facing === -1 && m.status === 'racing' && <span className="hs-mascot__turn" aria-hidden="true">↩</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- Leaderboard ----------
+export function Leaderboard({ rows, scale = 'tv', youId }: {
+  rows: { id: string; name: string; seat: number; avatar?: AvatarParams | null; balance: number; delta?: number; note?: ReactNode }[];
+  scale?: 'phone' | 'tv';
+  youId?: string;
+}) {
+  const sorted = rows.slice().sort((a, b) => b.balance - a.balance);
+  return (
+    <ol className={cx('hs-board', `hs-board--${scale}`)}>
+      {sorted.map((r, i) => {
+        const rank = sorted.findIndex((x) => x.balance === r.balance) + 1;
+        return (
+          <li key={r.id} className={cx('hs-board__row', r.id === youId && 'is-you', i === 0 && 'is-leader')} style={{ ['--seat' as string]: `var(--hs-player-seat-${(r.seat % 8) + 1})` } as CSSProperties}>
+            <span className="hs-board__rank">{rank}</span>
+            <Avatar name={r.name} seat={r.seat} size={scale === 'tv' ? 56 : 40} avatar={r.avatar} />
+            <span className="hs-board__name">
+              {r.name}
+              {r.note && <span className="hs-board__note">{r.note}</span>}
+            </span>
+            {r.delta !== undefined && <PointValue value={r.delta} delta size={scale} />}
+            <span className="hs-board__bal"><PointValue value={r.balance} size={scale} /></span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---------- EmoteBurst (TV overlay) ----------
+export function EmoteBurst({ emotes, players }: { emotes: EmoteMessage[]; players: Record<string, TrackPlayer> }) {
+  return (
+    <div className="hs-emotes" aria-live="polite">
+      {emotes.map((e) => {
+        const p = players[e.playerId];
+        if (!p) return null;
+        const x = 8 + ((e.id * 37) % 84);
+        return (
+          <div key={`${e.playerId}-${e.id}`} className="hs-emotes__pop" style={{ left: `${x}%` }}>
+            <Avatar name={p.name} seat={p.seat} size={84} avatar={p.avatar} />
+            <span className={cx('hs-emotes__glyph', e.kind.length > 2 && 'is-word')}>{e.kind}</span>
+            <span className="hs-emotes__name">{p.name}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Keep emotes on screen for a few seconds. */
+export function useEmoteQueue(ttl = 3200) {
+  const [list, setList] = useState<EmoteMessage[]>([]);
+  useEffect(() => {
+    if (!list.length) return;
+    const t = setTimeout(() => setList((l) => l.filter((e) => Date.now() - e.id < ttl)), 500);
+    return () => clearTimeout(t);
+  }, [list, ttl]);
+  const push = (e: EmoteMessage) => setList((l) => [...l.slice(-12), { ...e, id: Date.now() + Math.random() }]);
+  return { emotes: list, push };
+}

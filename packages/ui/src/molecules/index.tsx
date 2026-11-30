@@ -18,10 +18,11 @@ export function PlayerTile({ player, scale = 'tv', you, onKick, entering }: {
       <span className="hs-ptile__num" aria-label={`Seat ${player.seat + 1}`}>
         {player.seat + 1}
       </span>
-      <Avatar name={player.name} seat={player.seat} size={scale === 'tv' ? 72 : 48} away={!player.connected} />
+      <Avatar name={player.name} seat={player.seat} size={scale === 'tv' ? 72 : 48} away={!player.connected} avatar={player.avatar} />
       <span className="hs-ptile__name">
         {player.name}
         {you && <span className="hs-ptile__you"> (you)</span>}
+        {player.isBot && <span className="hs-ptile__you"> (computer)</span>}
       </span>
       {!player.connected && <Badge tone="away">Reconnecting…</Badge>}
       {onKick && (

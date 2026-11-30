@@ -153,7 +153,7 @@ describe('live bets', () => {
     g.closeLive();
     while (g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION') (g.phase === 'RACE' ? g.flip() : g.closeLive());
     const line = g.results[0].players.find((p) => p.playerId === 'p0')!.lines.find((l) => l.label.startsWith('Live'))!;
-    expect(line.detail === 'Won' ? line.amount === Math.round(open.yes.multiple - 1) : line.amount === -1).toBe(true);
+    expect(line.detail === 'Won' ? line.amount === Math.max(1, Math.round(open.yes.multiple - 1)) : line.amount === -1).toBe(true);
   });
 });
 

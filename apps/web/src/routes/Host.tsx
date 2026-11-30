@@ -1,6 +1,7 @@
 // TV / laptop screen. Owns the room; survives a refresh by resuming with the saved host token.
 import { useEffect, useRef, useState } from 'react';
-import type { Ack, HostCreateResult, PublicPlayer, RoomSnapshot } from '@hs/protocol';
+import type { Ack, EmoteMessage, HostCreateResult, PublicGame, PublicPlayer, RoomSnapshot } from '@hs/protocol';
+import { HostGame } from './HostGame';
 import { Badge, Button, Heading, JoinPanel, LobbyGrid, Text } from '@hs/ui';
 import { HOST_KEY, type HsSocket } from '../lib/socket';
 import { useDevice } from '../lib/device';
@@ -15,6 +16,8 @@ export function HostScreen() {
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [online, setOnline] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [game, setGame] = useState<PublicGame | null>(null);
+  const [emotes, setEmotes] = useState<EmoteMessage[]>([]);
 
   useEffect(() => {
     const socket = createSocket();
@@ -37,6 +40,8 @@ export function HostScreen() {
     socket.on('disconnect', () => setOnline(false));
     socket.on('room:state', setRoom);
     socket.on('room:closed', () => setRoom(null));
+    socket.on('game:state', (s) => setGame(s.game));
+    socket.on('emote', (e) => setEmotes((l) => [...l.slice(-30), e]));
     return () => {
       socket.disconnect();
     };
@@ -88,6 +93,16 @@ export function HostScreen() {
   const count = room.players.length;
   const canStart = count >= room.minPlayers;
 
+  if (room.phase !== 'LOBBY') {
+    return (
+      <>
+        <HostGame room={room} game={game} socket={socketRef.current!} emotes={emotes} />
+        {notice && <div className="toast" role="status">{notice}</div>}
+        {dialog}
+      </>
+    );
+  }
+
   return (
     <main className="tv">
       <header className="tv__bar">
@@ -101,34 +116,26 @@ export function HostScreen() {
         </div>
       </header>
 
-      {room.phase === 'LOBBY' ? (
-        <section className="tv__lobby">
-          <JoinPanel code={room.code} joinUrl={joinUrl(room)} locked={room.locked} qrNote={qrNote} />
-          <div className="tv__seats">
-            <Heading level={2} scale="tv" size="title" className="tv__seats-title">
-              {count === 0 ? 'Waiting for players' : count === 1 ? 'One in. Who else?' : `${count} players in`}
-            </Heading>
-            <LobbyGrid players={room.players} maxPlayers={room.maxPlayers} onKick={kick} />
-          </div>
-        </section>
-      ) : (
-        <section className="tv__next">
-          <Heading level={2} scale="tv" size="hero">Everyone's in</Heading>
-          <Text scale="tv" tone="secondary">
-            Next up: selfies and caricatures. That screen arrives in Phase 2, so for now this is where the lobby hands off.
-          </Text>
-          <LobbyGrid players={room.players} maxPlayers={room.players.length} />
-        </section>
-      )}
+      <section className="tv__lobby">
+        <JoinPanel code={room.code} joinUrl={joinUrl(room)} locked={room.locked} qrNote={qrNote} />
+        <div className="tv__seats">
+          <Heading level={2} scale="tv" size="title" className="tv__seats-title">
+            {count === 0 ? 'Waiting for players' : count === 1 ? 'One in. Who else?' : `${count} players in`}
+          </Heading>
+          <LobbyGrid players={room.players} maxPlayers={room.maxPlayers} onKick={kick} />
+        </div>
+      </section>
 
       <footer className="tv__controls">
-        {room.phase === 'LOBBY' ? (
           <>
             <Button variant="secondary" size="tv" onClick={() => emitAck((s, d) => s.emit('host:lock', !room.locked, d))}>
               {room.locked ? 'Unlock room' : 'Lock room'}
             </Button>
             <Button variant="ghost" size="tv" onClick={newRoom}>
               New room
+            </Button>
+            <Button variant="ghost" size="tv" disabled={count >= room.maxPlayers} onClick={() => emitAck((s, d) => s.emit('host:addBot', d))}>
+              Add computer player
             </Button>
             <span className="tv__spacer" />
             {!canStart && (
@@ -140,12 +147,7 @@ export function HostScreen() {
               Start game
             </Button>
           </>
-        ) : (
-          <Button variant="secondary" size="tv" onClick={() => emitAck((s, d) => s.emit('host:backToLobby', d))}>
-            Back to lobby
-          </Button>
-        )}
-      </footer>
+              </footer>
 
       {dialog}
       {notice && (
