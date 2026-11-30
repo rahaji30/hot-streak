@@ -94,14 +94,25 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
       ),
     },
     {
-      title: 'Your team',
+      title: 'Your jersey',
       body: (
-        <div className="step__team">
-          <div className="step__opts">
-            {LEAGUES.map((l) => <Chip key={l} selected={league === l} onClick={() => setLeague(l)}>{l}</Chip>)}
-            <Chip selected={a.jersey.league === 'NONE'} onClick={() => set('jersey', { ...a.jersey, league: 'NONE', abbr: name.slice(0, 3).toUpperCase() })}>No team</Chip>
+        <div className="step__jersey">
+          <div className="seg" role="tablist" aria-label="League">
+            {LEAGUES.map((l) => (
+              <button key={l} role="tab" aria-selected={league === l} className={league === l ? 'is-on' : ''} onClick={() => setLeague(l)}>
+                {l}
+              </button>
+            ))}
+            <button
+              role="tab"
+              aria-selected={a.jersey.league === 'NONE'}
+              className={a.jersey.league === 'NONE' ? 'is-none' : ''}
+              onClick={() => set('jersey', { ...a.jersey, league: 'NONE', abbr: name.slice(0, 3).toUpperCase() })}
+            >
+              No team
+            </button>
           </div>
-          <div className="teams" role="listbox" aria-label={`${league} teams`}>
+          <div className="teams teams--jersey" role="listbox" aria-label={`${league} teams`}>
             {TEAMS[league].map(([abbr, city, primary, secondary]) => {
               const on = a.jersey.league === league && a.jersey.abbr === abbr;
               return (
@@ -112,35 +123,42 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
               );
             })}
           </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Jersey number',
-      body: (
-        <div className="step__number">
-          <Button variant="secondary" onClick={() => set('jersey', { ...a.jersey, number: Math.max(0, a.jersey.number - 1) })} aria-label="Lower number">−</Button>
-          <input
-            className="hs-input"
-            inputMode="numeric"
-            value={a.jersey.number || ''}
-            placeholder="0–99"
-            aria-label="Jersey number"
-            onChange={(e) => set('jersey', { ...a.jersey, number: Math.min(99, Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0)) })}
-          />
-          <Button variant="secondary" onClick={() => set('jersey', { ...a.jersey, number: Math.min(99, a.jersey.number + 1) })} aria-label="Higher number">+</Button>
+          <div className="step__number">
+            <span className="step__numlabel">Number</span>
+            <Button variant="secondary" size="sm" onClick={() => set('jersey', { ...a.jersey, number: Math.max(0, a.jersey.number - 1) })} aria-label="Lower number">−</Button>
+            <input
+              className="hs-input"
+              inputMode="numeric"
+              value={a.jersey.number || ''}
+              placeholder="0–99"
+              aria-label="Jersey number"
+              onChange={(e) => set('jersey', { ...a.jersey, number: Math.min(99, Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0)) })}
+            />
+            <Button variant="secondary" size="sm" onClick={() => set('jersey', { ...a.jersey, number: Math.min(99, a.jersey.number + 1) })} aria-label="Higher number">+</Button>
+          </div>
         </div>
       ),
     },
   ];
   const last = steps.length - 1;
 
+  // While a Back/Next slide is animating, scroll events must not pull the step back.
+  const target = useRef<number | null>(null);
+  const targetTimer = useRef<ReturnType<typeof setTimeout>>();
+  const stepRef = useRef(step);
+  stepRef.current = step;
+
   function go(i: number) {
     const rail = railRef.current;
     const n = Math.max(0, Math.min(last, i));
+    target.current = n;
+    clearTimeout(targetTimer.current);
+    targetTimer.current = setTimeout(() => (target.current = null), 900);
     setStep(n);
     rail?.scrollTo({ left: n * rail.clientWidth, behavior: 'smooth' });
   }
+  const next = () => go((target.current ?? stepRef.current) + 1);
+  const back = () => go((target.current ?? stepRef.current) - 1);
 
   // Keep the step index in sync when the user swipes.
   useEffect(() => {
@@ -150,7 +168,14 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
     let t: ReturnType<typeof setTimeout>;
     const onScroll = () => {
       clearTimeout(t);
-      t = setTimeout(() => setStep(Math.round(rail.scrollLeft / Math.max(1, rail.clientWidth))), 60);
+      t = setTimeout(() => {
+        const idx = Math.round(rail.scrollLeft / Math.max(1, rail.clientWidth));
+        if (target.current !== null) {
+          if (idx === target.current) target.current = null; // slide finished
+          return;
+        }
+        setStep(idx);
+      }, 80);
     };
     rail.addEventListener('scroll', onScroll, { passive: true });
     return () => rail.removeEventListener('scroll', onScroll);
@@ -158,7 +183,7 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
   }, []);
 
   return (
-    <div className="builder2">
+    <div className={`builder2${step === last ? ' is-jersey' : ''}`}>
       <div className="builder2__stage">
         <div className="builder2__portrait"><Caricature a={a} title={`${name}'s racer`} /></div>
         <Button variant="ghost" size="sm" className="builder2__surprise" onClick={() => setA((x) => ({ ...randomAvatar(), jersey: x.jersey, skin: x.skin, hair: x.hair }))}>
@@ -183,9 +208,9 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
         ))}
       </div>
       <div className="builder2__nav">
-        <Button variant="secondary" disabled={step === 0} onClick={() => go(step - 1)}>Back</Button>
+        <Button variant="secondary" disabled={step === 0} onClick={back}>Back</Button>
         {step < last ? (
-          <Button onClick={() => go(step + 1)}>Next</Button>
+          <Button onClick={next}>Next</Button>
         ) : (
           <Button loading={saving} onClick={() => onSave(a)}>Save my racer</Button>
         )}
