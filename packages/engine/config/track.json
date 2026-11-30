@@ -1,0 +1,11 @@
+{
+  "$comment": "PLACEHOLDER track geometry until the real board is measured. Spaces are numbered from the back of the track (0) to the finish line.",
+  "lanes": 4,
+  "finishSpace": 18,
+  "startSpace": 3,
+  "stars": [7, 11, 14, 16],
+  "foldLines": [3, 6, 9],
+  "finalStretchFrom": 14,
+  "startOverrides": {},
+  "laneStars": {}
+}

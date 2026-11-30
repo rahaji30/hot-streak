@@ -1,0 +1,406 @@
+{
+ "$comment": "One pool per exact final amount. {name} inserts the player's name. Roast the luck, not the person. Edit freely; run `pnpm --filter @hs/engine fortunes:check` to see thin amounts.",
+ "fortunes": {
+  "0": [
+   "{name}, you turned a horse race into a nature documentary about loss.",
+   "Zero. The mascots have filed a restraining order against your betting slips, {name}.",
+   "{name}, even the folded part of the track did better than you."
+  ],
+  "1": [
+   "One whole point, {name}. Frame it. It's the only one you'll ever see.",
+   "{name} finishes with 1. Somewhere a single coin is crying with joy.",
+   "A lone point, {name}. Like a participation trophy that's embarrassed to be here."
+  ],
+  "2": [
+   "Two points, {name}. Enough to buy half a gumball, if gumballs were free.",
+   "{name}, your bankroll and your hopes are now the same size: tiny.",
+   "Two! {name} has achieved the rare 'technically not zero.'"
+  ],
+  "3": [
+   "Three points, {name}. The mascots tried to lose on purpose to cheer you up. It didn't work.",
+   "{name}, your strategy had the confidence of a lion and the results of a houseplant.",
+   "Three. {name}, you have the luck of someone who steps on every Lego."
+  ],
+  "4": [
+   "Four points, {name}. Your betting style: chaotic. Your results: also chaotic.",
+   "{name}, you picked every loser with the precision of a trained scientist.",
+   "Four. {name} will be telling everyone they 'were just warming up.'"
+  ],
+  "5": [
+   "Five points, {name}. One for each time you yelled at a cartoon turkey.",
+   "{name}, your fortune: you'll find a nickel. You'll then lose it on a side bet.",
+   "Five! {name} is officially richer than a vending machine that's been robbed."
+  ],
+  "6": [
+   "Six points, {name}. Not great, not terrible, mostly terrible.",
+   "{name}, the track folded and so did your portfolio.",
+   "Six. {name}'s lucky number is apparently 'whatever just lost.'"
+  ],
+  "7": [
+   "Seven points, {name}. Lucky number seven? Clearly unlucky for you.",
+   "{name}, you bet like you were trying to fund the other players' retirement.",
+   "Seven. {name}, your mascot heard you cheering and turned around out of spite."
+  ],
+  "8": [
+   "Eight points, {name}. Eight is just zero with a belt on. Respect the effort.",
+   "{name}, you had the right idea at the wrong time, every time.",
+   "Eight! {name} finishes like a phone at 8% battery: alive, but panicking."
+  ],
+  "9": [
+   "Nine points, {name}. So close to double digits you could smell it.",
+   "{name}, your fortune: a stranger will tell you 'nice try.' It'll be everyone here.",
+   "Nine. {name}, history will remember you as a person who participated."
+  ],
+  "10": [
+   "Double digits, {name}! Your parents would be mildly proud.",
+   "Ten points, {name}. A perfectly round number for a perfectly average night.",
+   "{name}, you've unlocked the 'not embarrassing' badge. Barely."
+  ],
+  "11": [
+   "Eleven points, {name}. Like a pair of sticks: simple, sturdy, unimpressive.",
+   "{name}, your betting instincts are like a weather app: occasionally right.",
+   "Eleven. {name}, a mascot crawled to the finish and still outpaced your winnings."
+  ],
+  "12": [
+   "Twelve points, {name}. A dozen eggs' worth of money. Don't spend it all on eggs.",
+   "{name}, your fortune says 'moderate success.' Your face says 'I wanted more.'",
+   "Twelve. {name} bet safe, played safe, and will be forgotten safely."
+  ],
+  "13": [
+   "Thirteen points, {name}. Unlucky number, lucky enough for you.",
+   "{name}, your fortune: next time, trust your gut less and your cousin's gut more.",
+   "Thirteen. {name}, the house wins, but you at least got the parking validated."
+  ],
+  "14": [
+   "Fourteen points, {name}. A solid middle-of-the-pack performance, like a minivan.",
+   "{name}, you made some great calls and some calls the mascots will laugh about.",
+   "Fourteen. {name} will spend this on a celebratory snack and regret nothing."
+  ],
+  "15": [
+   "Fifteen points, {name}. You're officially dangerous with a betting slip.",
+   "{name}, your fortune: you'll win an argument about this game later. Probably.",
+   "Fifteen. {name} played it cool, like a cucumber in sunglasses."
+  ],
+  "16": [
+   "Sixteen points, {name}. Old enough to drive, young enough to blow it all next game.",
+   "{name}, you read the scouting report and it actually worked. Weird.",
+   "Sixteen. {name}, you're the friend everyone asks for tips and then ignores."
+  ],
+  "17": [
+   "Seventeen points, {name}. Respectable. Your mascot would give you a high five if it had hands.",
+   "{name}, your fortune: the next race will be yours. (Fortune not legally binding.)",
+   "Seventeen. {name}, you have the calm energy of someone who peaked at the right time."
+  ],
+  "18": [
+   "Eighteen points, {name}. Same number as the finish line. Coincidence? Yes.",
+   "{name}, you crossed the line with style and a suspicious amount of luck.",
+   "Eighteen. {name} is the reason the others are checking the rules again."
+  ],
+  "19": [
+   "Nineteen points, {name}. So close to twenty you can taste it. It tastes like nineteen.",
+   "{name}, you'd make a decent racehorse owner. A cardboard one.",
+   "Nineteen. {name}, people will whisper your name at the snack table."
+  ],
+  "20": [
+   "Twenty points, {name}! A crisp twenty. Fold it nicely.",
+   "{name}, you played like someone who's done this before. Have you done this before?",
+   "Twenty. {name} is officially 'good at this,' a title that expires tomorrow."
+  ],
+  "21": [
+   "Twenty-one, {name}! Blackjack! Wrong game, same energy.",
+   "{name}, you're old enough to know better and lucky enough not to care.",
+   "Twenty-one. {name}'s betting slip should be in a museum. A small one."
+  ],
+  "22": [
+   "Twenty-two points, {name}. Two ducks in a row. Quack quack, money stack.",
+   "{name}, you're the reason the house is rethinking its payout table.",
+   "Twenty-two. {name}, your fortune: you will brag about this. A lot."
+  ],
+  "23": [
+   "Twenty-three points, {name}. A legendary jersey number for a legendary night.",
+   "{name}, you bet with your heart and your heart has good taste.",
+   "Twenty-three. {name} is warming up the trophy shelf."
+  ],
+  "24": [
+   "Twenty-four points, {name}. Like the hours in a day you'll spend talking about this.",
+   "{name}, your fortune: someone will challenge you to a rematch. Decline gracefully. Then accept.",
+   "Twenty-four. {name}, even the mascots are impressed, and they're made of felt."
+  ],
+  "25": [
+   "Twenty-five points, {name}! A quarter of a hundred, all of the bragging rights.",
+   "{name}, you read that race like a bedtime story you've heard 100 times.",
+   "Twenty-five. {name} is the reason somebody's rethinking their whole strategy."
+  ],
+  "26": [
+   "Twenty-six points, {name}. Every letter of the alphabet just bowed to you.",
+   "{name}, your instincts are sharper than a cartoon turkey's beak.",
+   "Twenty-six. {name}, you made Risky look like Safe."
+  ],
+  "27": [
+   "Twenty-seven points, {name}. Three cubed. Math is on your side tonight.",
+   "{name}, your fortune: a great streak lies ahead. It's called 'Hot.'",
+   "Twenty-seven. {name}, the scouting report should be scouting you."
+  ],
+  "28": [
+   "Twenty-eight points, {name}. That's a whole February of winning.",
+   "{name}, you navigated those folds like a pro origami artist.",
+   "Twenty-eight. {name} is now legally required to say 'I told you so.'"
+  ],
+  "29": [
+   "Twenty-nine points, {name}. So close to thirty, it's basically thirty in a trench coat.",
+   "{name}, your betting slip has main-character energy.",
+   "Twenty-nine. {name}, you have the luck of someone who finds the good parking spot every time."
+  ],
+  "30": [
+   "Thirty points, {name}! Dirty thirty, clean winnings.",
+   "{name}, three races, thirty points. You're basically a tote board in human form.",
+   "Thirty. {name}, the other players would like to see your notes."
+  ],
+  "31": [
+   "Thirty-one points, {name}. Every day of the month, you'd still be winning.",
+   "{name}, your mascots ran like they owed you money."
+  ],
+  "32": [
+   "Thirty-two points, {name}. Water freezes at 32 and so did everyone watching you win.",
+   "{name}, you're on fire, which is appropriate for this game."
+  ],
+  "33": [
+   "Thirty-three points, {name}. Double threes, double the gloating.",
+   "{name}, your fortune: you'll be asked to host the next game night."
+  ],
+  "34": [
+   "Thirty-four points, {name}. Your betting brain is clearly well hydrated.",
+   "{name}, you made the track your personal runway."
+  ],
+  "35": [
+   "Thirty-five points, {name}. Halfway to seventy and fully insufferable.",
+   "{name}, you bet Risky and the universe said 'fine, okay.'"
+  ],
+  "36": [
+   "Thirty-six points, {name}. Three dozen eggs. You're a poultry tycoon.",
+   "{name}, you predicted chaos and then profited from it."
+  ],
+  "37": [
+   "Thirty-seven points, {name}. Weird number, wonderful result.",
+   "{name}, your fortune: someone will ask how you did it. Just wink."
+  ],
+  "38": [
+   "Thirty-eight points, {name}. Your mascot instincts are basically a superpower.",
+   "{name}, you treated the fold intermission like a buffet."
+  ],
+  "39": [
+   "Thirty-nine points, {name}. One more and you'd need sunglasses indoors.",
+   "{name}, you're the reason this game needs a 'too good' warning."
+  ],
+  "40": [
+   "Forty points, {name}! Fabulous forty. Nobody saw it coming except you.",
+   "{name}, your betting slip now has its own fan club."
+  ],
+  "41": [
+   "Forty-one points, {name}. Your luck has luck.",
+   "{name}, the mascots want to sign you as their agent."
+  ],
+  "42": [
+   "Forty-two points, {name}. The answer to everything, apparently including this race.",
+   "{name}, you've solved the game. Please don't write a book about it."
+  ],
+  "43": [
+   "Forty-three points, {name}. Crisp, clean, slightly smug.",
+   "{name}, your fortune: a victory lap is in your near future."
+  ],
+  "44": [
+   "Forty-four points, {name}. Double fours, quadruple swagger.",
+   "{name}, you bet like you had the deck order. Did you have the deck order?"
+  ],
+  "45": [
+   "Forty-five points, {name}. Right angle, right picks.",
+   "{name}, you're a scouting-report whisperer."
+  ],
+  "46": [
+   "Forty-six points, {name}. That's a lot of points for someone who 'doesn't really get the rules.'",
+   "{name}, you made the house nervous."
+  ],
+  "47": [
+   "Forty-seven points, {name}. Prime number, prime performance.",
+   "{name}, the track folded but your luck didn't."
+  ],
+  "48": [
+   "Forty-eight points, {name}. Four dozen reasons to celebrate.",
+   "{name}, your fortune: you'll be the villain of the next game night. Embrace it."
+  ],
+  "49": [
+   "Forty-nine points, {name}. One point shy of a half-century. Tragic. Magnificent.",
+   "{name}, you've earned the right to narrate the next race."
+  ],
+  "50": [
+   "Fifty points, {name}! Half a hundred, all the glory.",
+   "{name}, you've reached golden-anniversary levels of winning."
+  ],
+  "51": [
+   "Fifty-one points, {name}. Past the halfway mark of 'unstoppable.'",
+   "{name}, your fortune: you'll be banned from picking first."
+  ],
+  "52": [
+   "Fifty-two points, {name}. A full deck of winnings.",
+   "{name}, the cards loved you tonight. Don't get attached."
+  ],
+  "53": [
+   "Fifty-three points, {name}. Same as the racing deck. You ARE the deck.",
+   "{name}, you shuffle luck like a casino dealer."
+  ],
+  "54": [
+   "Fifty-four points, {name}. Your mascot picks are legendary-adjacent.",
+   "{name}, someone check {name}'s sleeves for extra tickets."
+  ],
+  "55": [
+   "Fifty-five points, {name}. Speed limit? Never heard of it.",
+   "{name}, you drove that bankroll straight into the fast lane."
+  ],
+  "56": [
+   "Fifty-six points, {name}. Bold picks, bolder results.",
+   "{name}, your fortune: everyone copies your bets next game."
+  ],
+  "57": [
+   "Fifty-seven points, {name}. Varieties of ketchup: 57. Varieties of your luck: also 57.",
+   "{name}, you made every race look scripted."
+  ],
+  "58": [
+   "Fifty-eight points, {name}. Strong enough to carry a whole team of mascots.",
+   "{name}, you're the MVP and the mascots know it."
+  ],
+  "59": [
+   "Fifty-nine points, {name}. One minute to the top of the hour of glory.",
+   "{name}, almost sixty, completely smug."
+  ],
+  "60": [
+   "Sixty points, {name}! Sixty seconds in a minute, and you won every one.",
+   "{name}, your betting slip should get its own podium."
+  ],
+  "61": [
+   "Sixty-one points, {name}. The house would like a word."
+  ],
+  "62": [
+   "Sixty-two points, {name}. You're a betting slip with legs."
+  ],
+  "63": [
+   "Sixty-three points, {name}. Your luck should be studied by scientists."
+  ],
+  "64": [
+   "Sixty-four points, {name}. Will you still need me, will you still feed me, when you're sixty-four points rich?"
+  ],
+  "65": [
+   "Sixty-five points, {name}. Retirement-age winnings, youthful smugness."
+  ],
+  "66": [
+   "Sixty-six points, {name}. Get your kicks on Route 66, apparently by winning everything."
+  ],
+  "67": [
+   "Sixty-seven points, {name}. Nobody knows what 67 means, but it's yours."
+  ],
+  "68": [
+   "Sixty-eight points, {name}. Your mascot picks were basically prophecy."
+  ],
+  "69": [
+   "Sixty-nine points, {name}. You're on a roll, and it's a cinnamon roll."
+  ],
+  "70": [
+   "Seventy points, {name}! The other players are forming a support group."
+  ],
+  "71": [
+   "Seventy-one points, {name}. You've ascended past luck into pure vibes."
+  ],
+  "72": [
+   "Seventy-two points, {name}. That's a par round of golf, and you aced it."
+  ],
+  "73": [
+   "Seventy-three points, {name}. Statistically improbable, emotionally delicious."
+  ],
+  "74": [
+   "Seventy-four points, {name}. You're the weather and the forecast is 'winning.'"
+  ],
+  "75": [
+   "Seventy-five points, {name}. Three quarters of a hundred, all of the attitude."
+  ],
+  "76": [
+   "Seventy-six points, {name}. Trombones are playing somewhere in your honor."
+  ],
+  "77": [
+   "Seventy-seven points, {name}. Double sevens. The slot machine of humans."
+  ],
+  "78": [
+   "Seventy-eight points, {name}. Spin that record, you're a classic."
+  ],
+  "79": [
+   "Seventy-nine points, {name}. One away from 80 and zero away from legendary."
+  ],
+  "80": [
+   "Eighty points, {name}! You've turned this into a one-person show."
+  ],
+  "81": [
+   "Eighty-one points, {name}. Nine squared, and you're a square-up champion."
+  ],
+  "82": [
+   "Eighty-two points, {name}. Please leave some luck for the rest of us."
+  ],
+  "83": [
+   "Eighty-three points, {name}. The mascots are writing you thank-you notes."
+  ],
+  "84": [
+   "Eighty-four points, {name}. Seven dozen victories, roughly."
+  ],
+  "85": [
+   "Eighty-five points, {name}. Even the house edge is in awe."
+  ],
+  "86": [
+   "Eighty-six points, {name}. You've been 86'd from losing."
+  ],
+  "87": [
+   "Eighty-seven points, {name}. Four score and seven points ago, a legend was born."
+  ],
+  "88": [
+   "Eighty-eight points, {name}. Two infinity signs standing up. Infinite bragging."
+  ],
+  "89": [
+   "Eighty-nine points, {name}. One step from ninety, one leap into myth."
+  ],
+  "90": [
+   "Ninety points, {name}! Your betting slip is now considered a historical document."
+  ],
+  "91": [
+   "Ninety-one points, {name}. Someone call the rules committee."
+  ],
+  "92": [
+   "Ninety-two points, {name}. At this point you're just showing off."
+  ],
+  "93": [
+   "Ninety-three points, {name}. The tote board ran out of lights."
+  ],
+  "94": [
+   "Ninety-four points, {name}. You don't bet on mascots, mascots bet on you."
+  ],
+  "95": [
+   "Ninety-five points, {name}. Only five more and you break the fortune machine."
+  ],
+  "96": [
+   "Ninety-six points, {name}. Flip it upside down and it's still huge."
+  ],
+  "97": [
+   "Ninety-seven points, {name}. The trophy is being engraved as we speak."
+  ],
+  "98": [
+   "Ninety-eight points, {name}. So close to a hundred the fortune machine is sweating."
+  ],
+  "99": [
+   "Ninety-nine points, {name}. One short of perfect, which is somehow perfect."
+  ],
+  "100": [
+   "One hundred points, {name}! A perfect, round, glorious century."
+  ],
+  "100+": [
+   "{name}, you broke the fortune machine. It just says 'please stop.'",
+   "Over a hundred, {name}. The mascots have unionized and are demanding a cut.",
+   "{name}, your winnings have their own zip code now.",
+   "Triple digits, {name}. Someone check the rules, because this can't be legal."
+  ]
+ }
+}

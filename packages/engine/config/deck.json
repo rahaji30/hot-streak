@@ -1,0 +1,34 @@
+{
+  "$comment": "Racing deck. Each mascot gets one copy of every mascot card (11 each = 44). Green multi cards move every mascot at once (9). Starter cards are separate, one per mascot: PLACEHOLDER all 'Move 2' until verified.",
+  "mascotCards": [
+    { "label": "Recover → 2", "recover": true, "move": 2 },
+    { "label": "Fall down", "fall": true },
+    { "label": "Turn around", "turn": true },
+    { "label": "Move 3", "move": 3 },
+    { "label": "Move 2", "move": 2 },
+    { "label": "Move −2", "move": -2 },
+    { "label": "Star", "star": true },
+    { "label": "Move 1 → Swerve", "move": 1, "swerve": true },
+    { "label": "Move 2 → Swerve", "move": 2, "swerve": true },
+    { "label": "Move 3 → Swerve", "move": 3, "swerve": true },
+    { "label": "Recover → 1", "recover": true, "move": 1 }
+  ],
+  "multiCards": [
+    { "label": "All: Recover → 2", "recover": true, "move": 2, "count": 1 },
+    { "label": "All: Recover → 3", "recover": true, "move": 3, "count": 1 },
+    { "label": "All: Move 1", "move": 1, "count": 2 },
+    { "label": "All: Move 2", "move": 2, "count": 2 },
+    { "label": "All: Move 3", "move": 3, "count": 2 },
+    { "label": "All: Move −2", "move": -2, "count": 1 }
+  ],
+  "starters": {
+    "gobbler": { "label": "Start: Move 2", "move": 2 },
+    "dangle":  { "label": "Start: Move 2", "move": 2 },
+    "hurley":  { "label": "Start: Move 2", "move": 2 },
+    "mum":     { "label": "Start: Move 2", "move": 2 }
+  },
+  "raceDeckSize": 18,
+  "handSize": 3,
+  "burnCount": 3,
+  "maxReshuffles": 12
+}
