@@ -102,7 +102,8 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
     body = <Scouting game={game} players={players} />;
     controls = (
       <>
-        <Text as="span" scale="tv" size="label" tone="secondary">Players: check your 3 secret cards on your phone.</Text>
+        <Text as="span" scale="tv" size="label" tone="secondary">On your phone: slip one secret card into the deck.</Text>
+        <WhoIsIn ids={game.playerIds} done={game.cardsIn} players={players} />
         <span className="tv__spacer" />
         <Button size="tv" onClick={() => act('host:continue')}>Start the draft</Button>
       </>
@@ -116,19 +117,19 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
         <Button variant="secondary" size="tv" onClick={() => act('host:continue')}>Pick for them</Button>
       </>
     );
-  } else if (phase === 'CARD_SUBMIT') {
+  } else if (phase === 'BETS') {
     body = (
       <section className="tvg">
         <div>
-          <Heading level={1} scale="tv" size="hero">Place your bets</Heading>
+          <Heading level={1} scale="tv" size="hero">Safe or Risky?</Heading>
           <Text scale="tv" tone="secondary">
-            On your phone: choose Safe or Risky for each ticket{game.raceNo === game.races ? ', double one of them (final race!)' : ''}, then slip one secret card into the deck.
+            On your phone: choose Safe or Risky for each ticket{game.raceNo === game.races ? ', and double one of them (final race!)' : ''}.
           </Text>
         </div>
         <ul className="lockins">
           {game.playerIds.map((id) => {
             const p = players[id];
-            const done = game.submitted.includes(id);
+            const done = game.betsIn.includes(id);
             return (
               <li key={id} className={`lockins__item${done ? ' is-done' : ''}`}>
                 <Avatar name={p?.name ?? '?'} seat={p?.seat} size={88} avatar={p?.avatar} />
@@ -213,16 +214,30 @@ function SpeedToggle({ game, socket }: { game: PublicGame; socket: HsSocket }) {
   );
 }
 
-function MascotBadge({ game, id, players, big }: { game: PublicGame; id: MascotId; players: Players; big?: boolean }) {
-  const pid = game.suited[id];
-  const p = pid ? players[pid] : undefined;
+function MascotBadge({ game, id, big }: { game: PublicGame; id: MascotId; players?: Players; big?: boolean }) {
+  const def = game.mascots.find((m) => m.id === id);
   return (
     <span className={`mbadge${big ? ' mbadge--big' : ''}`} style={{ ['--mascot' as string]: mascotColor(game.mascots, id) } as CSSProperties}>
-      <span className="mbadge__face">{p?.avatar ? <Caricature a={p.avatar} crop="head" /> : null}</span>
+      <span className="mbadge__face"><span className="mbadge__emoji">{def?.emoji}</span></span>
       <span className="mbadge__text">
         <b>{mName(game, id)}</b>
-        {p && <small>{p.name} in the suit</small>}
+        <small>Lane {(def?.lane ?? 0) + 1}, swerves {def?.swerve}</small>
       </span>
+    </span>
+  );
+}
+
+function WhoIsIn({ ids, done, players }: { ids: string[]; done: string[]; players: Players }) {
+  return (
+    <span className="whoin" aria-label={`${done.length} of ${ids.length} ready`}>
+      {ids.map((id) => {
+        const p = players[id];
+        return (
+          <span key={id} className={done.includes(id) ? 'is-done' : ''} title={p?.name}>
+            <Avatar name={p?.name ?? '?'} seat={p?.seat} size={40} avatar={p?.avatar} />
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -328,7 +343,7 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
   const live = game.phase === 'FOLD_INTERMISSION' ? game.live : null;
   return (
     <section className="tvg tvg--race">
-      <RaceTrack mascots={race.mascots} defs={game.mascots} track={game.track} backEdge={race.backEdge} suited={game.suited} players={players} />
+      <RaceTrack mascots={race.mascots} defs={game.mascots} track={game.track} backEdge={race.backEdge} />
       <div className="race__below">
         <div className="race__card">
           <RaceCard card={card} mascots={game.mascots} size="lg" flipKey={lastFlip?.flip ?? 0} />
@@ -461,36 +476,70 @@ function Replay({ game, players, onClose }: { game: PublicGame; players: Players
         <Button variant="secondary" size="sm" onClick={() => setI(0)}>Restart</Button>
         <Button size="sm" onClick={onClose}>Close</Button>
       </div>
-      {snap && <RaceTrack mascots={snap.mascots} defs={game.mascots} track={game.track} backEdge={folds.at(-1)?.line ?? 0} suited={game.result?.suited ?? game.suited} players={players} />}
+      {snap && <RaceTrack mascots={snap.mascots} defs={game.mascots} track={game.track} backEdge={folds.at(-1)?.line ?? 0} />}
     </div>
   );
 }
 
+/** Who put in what, and whose bets each card helped or hurt the most. */
 function Reveal({ game, players }: { game: PublicGame; players: Players }) {
   const r = game.result!;
   const cards = game.race?.cards ?? {};
+  const name = (id: string) => players[id]?.name ?? 'Someone';
+  const swing = (d: number, who: string, by: string) =>
+    `${d > 0 ? 'won' : 'cost'} ${who === by ? 'themselves' : name(who)} ${Math.abs(d)} ${Math.abs(d) === 1 ? 'point' : 'points'}`;
+  const all = r.impacts.flatMap((i) => i.effects.map((e) => ({ ...e, by: i.by, cardId: i.cardId })));
+  const biggest = all.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
   return (
     <section className="tvg">
-      <Heading level={1} scale="tv" size="title">Who put in what</Heading>
+      <div className="reveal__head">
+        <Heading level={1} scale="tv" size="title">Who put in what</Heading>
+        {biggest ? (
+          <p className="reveal__big">
+            Biggest swing: <b>{name(biggest.by)}</b>’s {cards[biggest.cardId]?.text ?? 'card'} {swing(biggest.delta, biggest.playerId, biggest.by)}.
+          </p>
+        ) : (
+          <p className="reveal__big">No secret card changed anyone’s points this race, but here’s whose bets they pushed around.</p>
+        )}
+      </div>
       <ul className="reveal">
         {r.reveal.map((x) => {
           const p = players[x.playerId];
+          const imp = r.impacts.find((i) => i.cardId === x.cardId);
           return (
-            <li key={x.playerId}>
+            <li key={x.playerId} className={biggest?.cardId === x.cardId ? 'is-biggest' : ''}>
               <div className="reveal__who">
-                <Avatar name={p?.name ?? '?'} seat={p?.seat} size={64} avatar={p?.avatar} />
+                <Avatar name={p?.name ?? '?'} seat={p?.seat} size={52} avatar={p?.avatar} />
                 <b>{p?.name}</b>
               </div>
-              <RaceCard card={cards[x.cardId]} mascots={game.mascots} size="md" />
+              <RaceCard card={cards[x.cardId]} mascots={game.mascots} size="sm" />
               <div className="reveal__what">
                 {x.flips.length ? (
                   <>
-                    <span className="reveal__when">Flipped as card {x.flips.join(' and ')}</span>
-                    {x.summary.map((s, i) => <span key={i}>{s}</span>)}
+                    <span className="reveal__when">Flipped {x.flips.length === 1 ? 'once' : `${x.flips.length} times`}: {x.summary[0] ?? 'nothing happened'}</span>
                   </>
                 ) : (
                   <span className="reveal__when">Never flipped (burned face down)</span>
                 )}
+                <ul className="swings">
+                  {(imp?.effects ?? []).slice(0, 2).map((e) => (
+                    <li key={e.playerId} className={e.delta > 0 ? 'is-win' : 'is-loss'}>
+                      <Avatar name={name(e.playerId)} seat={players[e.playerId]?.seat} size={28} avatar={players[e.playerId]?.avatar} />
+                      {swing(e.delta, e.playerId, x.playerId)}
+                    </li>
+                  ))}
+                  {!imp?.effects.length &&
+                    (imp?.touched.length ? (
+                      imp.touched.slice(0, 2).map((t) => (
+                        <li key={t.playerId + t.mascot} className={t.helped ? 'is-win is-soft' : 'is-loss is-soft'}>
+                          <Avatar name={name(t.playerId)} seat={players[t.playerId]?.seat} size={28} avatar={players[t.playerId]?.avatar} />
+                          {t.helped ? 'Helped' : 'Hurt'} {t.playerId === x.playerId ? 'their own' : `${name(t.playerId)}’s`} {mName(game, t.mascot)} bet
+                        </li>
+                      ))
+                    ) : (
+                      <li className="is-none">Didn’t touch anyone’s bets</li>
+                    ))}
+                </ul>
               </div>
             </li>
           );

@@ -48,24 +48,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
   let screen: React.ReactNode = null;
 
   if (phase === 'PREVIEW') {
-    screen = (
-      <div className="stack">
-        <div className="phead"><Heading level={1} size="title">Race {g.raceNo} of {g.races}</Heading>{timer}</div>
-        <Text tone="secondary">Your 3 secret cards. After the draft you'll slip one of them into the race deck. Nobody else can see these.</Text>
-        <div className="hand">{m.hand.map((c) => <RaceCard key={c.id} card={c} mascots={g.mascots} size="md" />)}</div>
-        <Text tone="secondary" size="label">Chance to win, from the scouting report</Text>
-        <ul className="oddslist">
-          {g.mascots.map((x) => (
-            <li key={x.id} style={{ ['--mascot' as string]: `var(--hs-racer-${x.color})` } as CSSProperties}>
-              <span className="race__dot" />
-              <b>{x.name}</b>
-              <span>{pct(g.odds?.win[x.id])}</span>
-            </li>
-          ))}
-        </ul>
-        <Text tone="muted">The draft starts soon. Check the TV for the full scouting report.</Text>
-      </div>
-    );
+    screen = <CardPick game={g} me={m} socket={socket} timer={timer} onAck={ack} />;
   } else if (phase === 'DRAFT') {
     const mine = g.draft.current === playerId;
     const until = g.draft.order.slice(g.draft.index).indexOf(playerId);
@@ -96,8 +79,8 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
         )}
       </div>
     );
-  } else if (phase === 'CARD_SUBMIT') {
-    screen = m.submitted ? (
+  } else if (phase === 'BETS') {
+    screen = m.betsIn ? (
       <div className="stack">
         <Heading level={1} size="title">Locked in</Heading>
         <Text tone="secondary">Watch the TV. The race starts when everyone's ready.</Text>
@@ -107,23 +90,14 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
             return <TicketCard key={t.id} t={{ ...t, risk: mt.risk, doubled: mt.doubled }} mascots={g.mascots} />;
           })}
         </div>
-        {m.secretCardId && (
-          <>
-            <Text tone="secondary" size="label">Your secret card</Text>
-            <RaceCard card={m.hand.find((c) => c.id === m.secretCardId)} mascots={g.mascots} />
-          </>
-        )}
       </div>
     ) : (
-      <SubmitForm game={g} me={m} myTickets={myTickets} timer={timer} onSubmit={(b) => socket.emit('game:submit', b, ack)} />
+      <SubmitForm game={g} me={m} myTickets={myTickets} timer={timer} onSubmit={(b) => socket.emit('game:bets', b, ack)} />
     );
   } else if (phase === 'RACE' && g.race) {
-    const lastFlip = g.race?.flip ?? 0;
-    const inPlay = m.cardFlips.includes(lastFlip);
     screen = (
       <div className="stack">
-        {inPlay && <div className="inplay" role="status">Your card is in play!</div>}
-        <RaceTrack mascots={g.race!.mascots} defs={g.mascots} track={g.track} backEdge={g.race!.backEdge} suited={g.suited} players={players} highlight={myMascots} compact />
+        <RaceTrack mascots={g.race!.mascots} defs={g.mascots} track={g.track} backEdge={g.race!.backEdge} highlight={myMascots} compact />
         <Text tone="secondary" size="label">Your tickets</Text>
         <div className="tickets">
           {myTickets.map((t) => {
@@ -157,7 +131,10 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
       </div>
     );
   } else if (phase === 'CARD_REVEAL' && g.result) {
-    const x = g.result!.reveal.find((r) => r.playerId === playerId);
+    const x = g.result.reveal.find((r) => r.playerId === playerId);
+    const imp = g.result.impacts.find((i) => i.by === playerId);
+    const hitMe = g.result.impacts.flatMap((i) => i.effects.filter((e) => e.playerId === playerId && i.by !== playerId).map((e) => ({ ...e, by: i.by }))).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+    const who = (id: string) => (id === playerId ? 'you' : players[id]?.name ?? 'someone');
     screen = (
       <div className="stack">
         <Heading level={1} size="title">Your secret card</Heading>
@@ -165,6 +142,31 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
         <Text tone="secondary">
           {x && x.flips.length ? `It flipped as card ${x.flips.join(' and ')}. ${x.summary.join('. ')}.` : 'It never flipped: it was burned face down.'}
         </Text>
+        <ul className="lines">
+          {(imp?.effects ?? []).slice(0, 3).map((e) => (
+            <li key={e.playerId}>
+              <span>It {e.delta > 0 ? 'won' : 'cost'} {who(e.playerId)}</span>
+              <b className={e.delta > 0 ? 'is-win' : 'is-loss'}>{signed(e.delta)}</b>
+            </li>
+          ))}
+          {!imp?.effects.length &&
+            (imp?.touched.length ? (
+              imp.touched.slice(0, 3).map((t) => (
+                <li key={t.playerId + t.mascot}>
+                  <span>It {t.helped ? 'helped' : 'hurt'} {t.playerId === playerId ? 'your own' : `${players[t.playerId]?.name ?? 'someone'}'s`} {mName(g, t.mascot)} bet</span>
+                  <b className={t.helped ? 'is-win' : 'is-loss'}>{t.helped ? '↑' : '↓'}</b>
+                </li>
+              ))
+            ) : (
+              <li><span>It didn't touch anyone's bets.</span></li>
+            ))}
+          {hitMe && (
+            <li>
+              <span>{players[hitMe.by]?.name ?? 'Someone'}'s card {hitMe.delta > 0 ? 'won you' : 'cost you'}</span>
+              <b className={hitMe.delta > 0 ? 'is-win' : 'is-loss'}>{signed(hitMe.delta)}</b>
+            </li>
+          )}
+        </ul>
         <Text tone="muted">Everyone's cards are on the TV.</Text>
       </div>
     );
@@ -189,10 +191,13 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
       <div className="pgame__bal">
         <Avatar name={self?.name ?? ''} seat={self?.seat} size={36} avatar={self?.avatar} />
         <b>{self?.name}</b>
-        <Badge tone="neutral">{g.balances[playerId] ?? 0} points</Badge>
+        <Badge tone="neutral">{g.balances[playerId] ?? 0} {(g.balances[playerId] ?? 0) === 1 ? 'point' : 'points'}</Badge>
       </div>
       {g.paused && <div className="perror perror--pause" role="status">Paused by the host</div>}
       {error && <div className="perror" role="alert">{error}</div>}
+      {m.secretCard && ['DRAFT', 'BETS', 'RACE', 'FOLD_INTERMISSION'].includes(phase) && (
+        <MyCards game={g} me={m} inPlay={phase === 'RACE' && m.cardFlips.includes(g.race?.flip ?? -1)} />
+      )}
       {screen}
       {emoteBar}
     </div>
@@ -233,16 +238,16 @@ function SubmitForm({ game, me, myTickets, timer, onSubmit }: {
   me: PrivateGame;
   myTickets: PublicGame['tickets'];
   timer: React.ReactNode;
-  onSubmit: (b: { risks: Record<string, Risk>; cardId: string; doubleTicketId?: string }) => void;
+  onSubmit: (b: { risks: Record<string, Risk>; doubleTicketId?: string }) => void;
 }) {
   const finalRace = game.raceNo === game.races;
   const [risks, setRisks] = useState<Record<string, Risk>>(() => Object.fromEntries(me.tickets.map((t) => [t.ticketId, t.risk])));
   const [dbl, setDbl] = useState<string | undefined>(finalRace ? me.tickets[0]?.ticketId : undefined);
-  const [card, setCard] = useState<string | null>(null);
   return (
     <div className="stack">
-      <div className="phead"><Heading level={1} size="title">Set your bets</Heading>{timer}</div>
-      {myTickets.length === 0 && <Text tone="secondary">No tickets this race. Just pick your secret card.</Text>}
+      <div className="phead"><Heading level={1} size="title">Safe or Risky?</Heading>{timer}</div>
+      <Text tone="secondary">Risky pays more if your pick wins, but can cost you points.{finalRace ? ' Final race: double one ticket.' : ''}</Text>
+      {myTickets.length === 0 && <Text tone="secondary">No tickets this race. Sit back and cheer.</Text>}
       {myTickets.map((t) => (
         <div key={t.id} className="betrow">
           <TicketCard t={t} mascots={game.mascots} highlight={dbl === t.id} />
@@ -256,13 +261,61 @@ function SubmitForm({ game, me, myTickets, timer, onSubmit }: {
           </div>
         </div>
       ))}
-      <Text tone="secondary" size="label">Slip one secret card into the deck</Text>
-      <div className="hand">
-        {me.hand.map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="md" selected={card === c.id} onClick={() => setCard(c.id)} />)}
+      <Button block onClick={() => onSubmit({ risks, doubleTicketId: dbl })}>Lock in</Button>
+    </div>
+  );
+}
+
+/** Scouting step: choose which card to slip into the deck, before any betting. */
+function CardPick({ game, me, socket, timer, onAck }: { game: PublicGame; me: PrivateGame; socket: HsSocket; timer: React.ReactNode; onAck: (r: { ok: boolean; message?: string }) => void }) {
+  const [pick, setPick] = useState<string | null>(null);
+  if (me.secretCard) {
+    return (
+      <div className="stack">
+        <div className="phead"><Heading level={1} size="title">Your card is in</Heading>{timer}</div>
+        <div className="mycard"><RaceCard card={me.secretCard} mascots={game.mascots} size="lg" /></div>
+        <Text tone="secondary">It's shuffled into race {game.raceNo}'s deck. Nobody else knows it's yours. The draft starts once everyone's card is in.</Text>
+        <Text tone="secondary" size="label">Your other cards (for later races)</Text>
+        <div className="hand">{me.hand.map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="sm" dim />)}</div>
       </div>
-      <Button block disabled={!card} onClick={() => card && onSubmit({ risks, cardId: card, doubleTicketId: dbl })}>
-        {card ? 'Lock in' : 'Pick a card first'}
+    );
+  }
+  return (
+    <div className="stack">
+      <div className="phead"><Heading level={1} size="title">Pick your secret card</Heading>{timer}</div>
+      <Text tone="secondary">Slip one card into race {game.raceNo}'s deck before anyone bets. Check the scouting report on the TV.</Text>
+      <div className="hand">
+        {me.hand.map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="md" selected={pick === c.id} onClick={() => setPick(c.id)} />)}
+      </div>
+      <ul className="oddslist">
+        {game.mascots.map((x) => (
+          <li key={x.id} style={{ ['--mascot' as string]: `var(--hs-racer-${x.color})` } as CSSProperties}>
+            <span className="oddslist__emoji">{x.emoji}</span>
+            <b>{x.name}</b>
+            <span>{pct(game.odds?.win[x.id])} to win</span>
+          </li>
+        ))}
+      </ul>
+      <Button block disabled={!pick} onClick={() => pick && socket.emit('game:card', pick, onAck)}>
+        {pick ? 'Put this card in' : 'Tap a card first'}
       </Button>
+    </div>
+  );
+}
+
+/** Always-visible reminder of the card you put in (and the rest of your hand). */
+function MyCards({ game, me, inPlay }: { game: PublicGame; me: PrivateGame; inPlay: boolean }) {
+  return (
+    <div className={`mycards${inPlay ? ' is-inplay' : ''}`}>
+      <div className="mycards__main">
+        <RaceCard card={me.secretCard} mascots={game.mascots} size="sm" />
+        <span className="mycards__label">{inPlay ? 'Your card is in play!' : 'Your card in the deck'}</span>
+      </div>
+      {me.hand.length > 0 && (
+        <div className="mycards__rest" aria-label="Your other cards">
+          {me.hand.map((c) => <RaceCard key={c.id} card={c} mascots={game.mascots} size="sm" dim />)}
+        </div>
+      )}
     </div>
   );
 }

@@ -93,7 +93,7 @@ export class GameSession {
     switch (g.phase) {
       case 'PREVIEW': g.startDraft(); break;
       case 'DRAFT': g.autoPick(g.currentDrafter!); break;
-      case 'CARD_SUBMIT': g.startRace(); break;
+      case 'BETS': g.startRace(); break;
       case 'FOLD_INTERMISSION': g.closeLive(); break;
       case 'PAYOUT': g.toReveal(); break;
       case 'CARD_REVEAL': g.nextRace(); break;
@@ -155,15 +155,28 @@ export class GameSession {
     return r;
   }
 
-  submit(playerId: string, bets: SubmitBets): Ok {
+  card(playerId: string, cardId: string): Ok {
+    const g = this.game;
+    if (!g) return { ok: false, message: 'No game running.' };
+    const r = g.submitCard(playerId, cardId);
+    if (r.ok) this.checkAllIn();
+    return r;
+  }
+
+  bets(playerId: string, bets: SubmitBets): Ok {
     const g = this.game;
     if (!g) return { ok: false, message: 'No game running.' };
     const r = g.submitBets(playerId, bets);
-    if (r.ok) {
-      if (g.allSubmitted) this.schedule(600, () => (g.phase === 'CARD_SUBMIT' ? g.startRace() : null, this.enter()));
-      this.onChange();
-    }
+    if (r.ok) this.checkAllIn();
     return r;
+  }
+
+  /** Everyone has chosen: move on after a short beat. */
+  private checkAllIn() {
+    const g = this.game!;
+    if (g.phase === 'PREVIEW' && g.allCardsIn) this.schedule(1500, () => (g.phase === 'PREVIEW' && g.startDraft(), this.enter()));
+    if (g.phase === 'BETS' && g.allBetsIn) this.schedule(800, () => (g.phase === 'BETS' && g.startRace(), this.enter()));
+    this.onChange();
   }
 
   live(playerId: string, marketId: string, side: 'yes' | 'no', stake: number): Ok {
@@ -191,9 +204,8 @@ export class GameSession {
     this.liveDone.delete(playerId);
     if (this.finalStandings) this.finalStandings = null;
     // If we were only waiting on them, move on.
-    if (g.phase === 'CARD_SUBMIT' && g.allSubmitted && !this.paused) {
-      g.startRace();
-    }
+    if (!this.paused && g.phase === 'PREVIEW' && g.allCardsIn) g.startDraft();
+    if (!this.paused && g.phase === 'BETS' && g.allBetsIn) g.startRace();
     this.enter();
     if (g.phase === 'FOLD_INTERMISSION' && !this.paused && this.humans().every((p) => this.liveDone.has(p.id) || !p.connected)) {
       this.schedule(800, () => (g.phase === 'FOLD_INTERMISSION' && g.closeLive(), this.enter()));
@@ -220,7 +232,12 @@ export class GameSession {
     const t = this.timing;
     switch (g.phase) {
       case 'PREVIEW':
+        for (const p of g.players) {
+          const rp = this.room.players.find((x) => x.id === p.id);
+          if (p.isBot || !rp) this.later(this.botDelay(), () => g.phase === 'PREVIEW' && !g.secretCards.has(p.id) && (g.autoCard(p.id), this.checkAllIn()));
+        }
         this.setDeadline(t.previewMs, () => (g.startDraft(), this.enter()));
+        if (g.allCardsIn) this.checkAllIn();
         break;
       case 'DRAFT': {
         const pid = g.currentDrafter!;
@@ -230,12 +247,13 @@ export class GameSession {
         else this.setDeadline(t.pickMs, () => (g.autoPick(pid), this.enter()));
         break;
       }
-      case 'CARD_SUBMIT':
+      case 'BETS':
         for (const p of g.players) {
           const rp = this.room.players.find((x) => x.id === p.id);
-          if (p.isBot || !rp) this.later(this.botDelay(), () => g.phase === 'CARD_SUBMIT' && !g.submissions.has(p.id) && (g.autoSubmit(p.id), this.checkAllSubmitted()));
+          if (p.isBot || !rp) this.later(this.botDelay(), () => g.phase === 'BETS' && !g.betChoices.has(p.id) && (g.autoBets(p.id), this.checkAllIn()));
         }
         this.setDeadline(t.submitMs, () => (g.startRace(), this.enter()));
+        if (g.allBetsIn) this.checkAllIn();
         break;
       case 'RACE':
         this.deadline = null;
@@ -269,12 +287,6 @@ export class GameSession {
         }
         break;
     }
-    this.onChange();
-  }
-
-  private checkAllSubmitted() {
-    const g = this.game!;
-    if (g.allSubmitted) this.schedule(600, () => (g.phase === 'CARD_SUBMIT' && g.startRace(), this.enter()));
     this.onChange();
   }
 
@@ -381,13 +393,13 @@ export class GameSession {
       track: g.config.track,
       balances: Object.fromEntries(g.players.map((p) => [p.id, p.balance])),
       playerIds: g.players.map((p) => p.id),
-      suited: { ...g.suited },
       faceUp: g.faceUp.map((c) => this.cardView(c)),
       secretCount: g.players.length,
       odds: g.odds ? { win: g.odds.win, top2: g.odds.top2, sideBets: g.odds.sideBets } : null,
       tickets,
       draft: { order: g.draftOrder, index: g.draftIndex, current: g.currentDrafter },
-      submitted: [...g.submissions.keys()],
+      cardsIn: [...g.secretCards.keys()],
+      betsIn: [...g.betChoices.keys()],
       race: race
         ? {
             flip: race.flip,
@@ -422,15 +434,14 @@ export class GameSession {
     const g = this.game;
     const p = g?.player(playerId);
     if (!g || !p) return null;
-    const sub = g.submissions.get(playerId);
-    const secret = sub && g.race ? sub.cardId : null;
+    const secret = g.secretCards.get(playerId) ?? null;
     const cardFlips = secret && g.race ? g.race.log.filter((e) => e.type === 'CARD_FLIPPED' && e.cardId === secret).map((e) => e.flip) : [];
     return {
       playerId,
-      hand: p.hand.map((id) => this.cardView(g.card(id))),
+      hand: p.hand.filter((id) => id !== secret).map((id) => this.cardView(g.card(id))),
       tickets: g.ticketsOf(playerId).map((o) => ({ ticketId: o.ticketId, risk: o.risk, doubled: o.doubled })),
-      submitted: !!sub,
-      secretCardId: sub?.cardId ?? null,
+      secretCard: secret ? this.cardView(g.card(secret)) : null,
+      betsIn: g.betChoices.has(playerId),
       cardFlips,
       liveBets: g.liveBets.filter((b) => b.playerId === playerId),
       liveCap: g.liveCap(playerId),

@@ -27,7 +27,7 @@ const game = new Game([{ id: 'a', name: 'Ana', isBot: true }, { id: 'b', name: '
 while (game.phase !== 'FINAL_RESULTS') {
   if (game.phase === 'PREVIEW') game.startDraft();
   else if (game.phase === 'DRAFT') game.autoPick(game.currentDrafter!);
-  else if (game.phase === 'CARD_SUBMIT') game.startRace();
+  else if (game.phase === 'BETS') game.startRace();
   else if (game.phase === 'RACE') {
     for (const e of game.flip()) {
       const line = describeEvent(e);
@@ -40,6 +40,7 @@ while (game.phase !== 'FINAL_RESULTS') {
     const r = game.results.at(-1)!;
     console.log(`Race ${r.race}:`, r.standings.map((s) => `${s.place}. ${s.mascot}${s.status === 'dq' ? ' (DQ)' : ''}`).join('  '));
     for (const p of r.players) console.log(`  ${p.playerId}: ${p.delta >= 0 ? '+' : ''}${p.delta} → ${p.balanceAfter}`);
+    for (const i of r.impacts) if (i.effects[0]) console.log(`  ${i.by}'s card: biggest effect ${i.effects[0].delta > 0 ? '+' : ''}${i.effects[0].delta} for ${i.effects[0].playerId}`);
     game.toReveal();
   } else if (game.phase === 'CARD_REVEAL') game.nextRace();
 }

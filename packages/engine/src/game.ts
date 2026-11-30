@@ -1,14 +1,14 @@
-// A full game: 3 races of scouting → snake draft → Safe/Risky + secret card → race
-// (with live bets at folds) → payout → "who put in what" reveal → final results.
+// A full game: 3 races of scouting + secret card → snake draft → Safe/Risky (+ double in race 3)
+// → race (with live bets at folds) → payout → "who put in what" reveal → final results.
 // Pure and deterministic given its seeds; the server only adds timers and sockets.
-import { buildCards, cardText, DEFAULT_CONFIG, mascotName, STACKS, type CardLibrary, type GameConfig, type PayoutRow, type Stack } from './config';
+import { ANIMALS, buildCards, cardText, DEFAULT_CONFIG, mascotName, STACKS, type CardLibrary, type GameConfig, type PayoutRow, type Stack } from './config';
 import { estimateLiveOdds, estimatePreRaceOdds, type PreRaceOdds } from './odds';
 import { Race } from './race';
 import { makeRng, newSeed, pick, shuffle, type Rng } from './rng';
 import { SIDE_BETS, SIDE_BET_BY_ID } from './sidebets';
-import type { MascotId, RaceCard, RaceEvent } from './types';
+import type { MascotId, MascotState, RaceCard, RaceEvent } from './types';
 
-export type GamePhaseName = 'PREVIEW' | 'DRAFT' | 'CARD_SUBMIT' | 'RACE' | 'FOLD_INTERMISSION' | 'PAYOUT' | 'CARD_REVEAL' | 'FINAL_RESULTS';
+export type GamePhaseName = 'PREVIEW' | 'DRAFT' | 'BETS' | 'RACE' | 'FOLD_INTERMISSION' | 'PAYOUT' | 'CARD_REVEAL' | 'FINAL_RESULTS';
 export type Risk = 'safe' | 'risky';
 
 export interface GamePlayerInit { id: string; name: string; isBot?: boolean }
@@ -38,21 +38,32 @@ export interface LiveMarket {
 export interface LiveBet { playerId: string; marketId: string; mascot?: MascotId; side: 'yes' | 'no'; stake: number; multiple: number; question: string; fold: number; logIndex: number }
 
 export interface PayoutLine { label: string; amount: number; detail: string }
+
+/** How much one player's secret card changed everyone's ticket winnings this race. */
+export interface CardImpact {
+  /** Who put the card in. */
+  by: string;
+  cardId: string;
+  /** Points each player won (+) or lost (−) because of this card, vs. the same race without it. Biggest first. */
+  effects: { playerId: string; delta: number }[];
+  /** Whose mascot bets the card pushed forward (helped) or set back (hurt) when it flipped, even if payouts didn't change. */
+  touched: { playerId: string; mascot: MascotId; helped: boolean }[];
+}
+
 export interface RaceResult {
   race: number;
   standings: { mascot: MascotId; place: number; payoutPlace: number; status: string }[];
   sideBets: { id: string; text: string; happened: boolean }[];
   players: { playerId: string; lines: PayoutLine[]; delta: number; balanceBefore: number; balanceAfter: number }[];
   reveal: { playerId: string; cardId: string; cardText: string; flips: number[]; summary: string[] }[];
+  impacts: CardImpact[];
   seeds: { label: string; seed: number }[];
   log: RaceEvent[];
-  suited: Record<MascotId, string | null>;
 }
 
 export interface SubmitBets {
   risks: Record<string, Risk>;
   doubleTicketId?: string;
-  cardId: string;
 }
 
 type Ok = { ok: true } | { ok: false; message: string };
@@ -67,7 +78,6 @@ export class Game {
   readonly races: number;
   private rng: Rng;
   readonly gameSeed: number;
-  seeds: { label: string; seed: number }[] = [];
 
   // per race
   faceUp: RaceCard[] = [];
@@ -77,9 +87,11 @@ export class Game {
   owned = new Map<string, OwnedTicket>();
   draftOrder: string[] = [];
   draftIndex = 0;
-  submissions = new Map<string, SubmitBets>();
+  /** Secret card each player put in this race (chosen during the scouting report, before any betting). */
+  secretCards = new Map<string, string>();
+  /** Safe/Risky (and race-3 double) choices, locked in after the draft. */
+  betChoices = new Map<string, SubmitBets>();
   odds: PreRaceOdds | null = null;
-  suited: Record<MascotId, string | null> = { gobbler: null, dangle: null, hurley: null, mum: null };
   race: Race | null = null;
   cardOwners = new Map<string, string>();
   liveMarkets: LiveMarket[] = [];
@@ -87,20 +99,23 @@ export class Game {
   results: RaceResult[] = [];
   private raceSeeds: { label: string; seed: number }[] = [];
   private firstDrafter = 0;
+  private oddsSims: number;
 
   constructor(players: GamePlayerInit[], opts: { seed?: number; config?: GameConfig; oddsSims?: number } = {}) {
     if (players.length < 1) throw new Error('Need at least 1 player');
-    this.config = opts.config ?? DEFAULT_CONFIG;
-    this.lib = buildCards(this.config);
-    this.races = this.config.tickets.races;
+    const base = opts.config ?? DEFAULT_CONFIG;
     this.gameSeed = opts.seed ?? newSeed();
     this.rng = makeRng(this.gameSeed);
+    // Four random animals race this game. Rules stay with the lane; only the look and name change.
+    const animals = shuffle(ANIMALS, this.rng).slice(0, base.mascots.length);
+    this.config = { ...base, mascots: base.mascots.map((m, i) => ({ ...m, name: animals[i]?.name ?? m.name, emoji: animals[i]?.emoji })) };
+    this.lib = buildCards(this.config);
+    this.races = this.config.tickets.races;
     this.oddsSims = opts.oddsSims ?? 1000;
     this.players = players.map((p) => ({ ...p, balance: this.config.tickets.startingBalance, hand: [] }));
     for (const p of this.players) this.dealUpTo(p);
     this.prepareRace();
   }
-  private oddsSims: number;
 
   // ---------------- helpers ----------------
   player(id: string) {
@@ -117,8 +132,7 @@ export class Game {
   }
   ticketLabel(t: Ticket) {
     if (t.kind === 'side') return SIDE_BET_BY_ID.get(t.sideBetId!)!.text(this.config);
-    const stackName = { top: 'top', middle: 'middle', bottom: 'bottom' }[t.stack!];
-    return `${mascotName(this.config, t.mascot!)} (${stackName} ticket)`;
+    return `${mascotName(this.config, t.mascot!)} (${t.stack} ticket)`;
   }
 
   private dealUpTo(p: GamePlayer) {
@@ -128,7 +142,7 @@ export class Game {
     p.hand.push(...shuffle(available, this.rng).slice(0, Math.max(0, need)).map((c) => c.id));
   }
 
-  // ---------------- race setup (scouting report) ----------------
+  // ---------------- race setup (scouting report + secret card) ----------------
   private prepareRace() {
     const n = this.players.length;
     const inHands = new Set(this.players.flatMap((p) => p.hand));
@@ -136,17 +150,9 @@ export class Game {
     const faceUpCount = Math.max(0, this.config.deck.raceDeckSize - this.lib.starters.length - n);
     this.faceUp = shuffle(available, this.rng).slice(0, faceUpCount);
 
-    // Side bets: random set for race 1; afterwards one new question replaces an old one.
+    // Fresh random side bets every race.
     const per = Math.min(this.config.tickets.sideBetsPerRace, SIDE_BETS.length);
-    if (this.raceNo === 1 || this.sideBetIds.length === 0) {
-      this.sideBetIds = shuffle(SIDE_BETS.map((s) => s.id), this.rng).slice(0, per);
-    } else {
-      const unused = SIDE_BETS.map((s) => s.id).filter((id) => !this.sideBetIds.includes(id));
-      if (unused.length) {
-        const out = pick(this.sideBetIds, this.rng);
-        this.sideBetIds = this.sideBetIds.map((id) => (id === out ? pick(unused, this.rng) : id));
-      }
-    }
+    this.sideBetIds = shuffle(SIDE_BETS.map((s) => s.id), this.rng).slice(0, per);
 
     // Tickets restock every race.
     const t = this.config.tickets;
@@ -173,30 +179,26 @@ export class Game {
       });
     }
     this.owned = new Map();
-    this.submissions = new Map();
+    this.secretCards = new Map();
+    this.betChoices = new Map();
     this.race = null;
     this.cardOwners = new Map();
     this.liveMarkets = [];
     this.liveBets = [];
     this.raceSeeds = [];
 
-    // Who is "in the suit" this race: up to 4 random players, one per mascot.
-    const suitedPlayers = shuffle(this.players, this.rng).slice(0, 4);
-    this.suited = { gobbler: null, dangle: null, hurley: null, mum: null };
-    this.config.mascots.forEach((m, i) => (this.suited[m.id] = suitedPlayers[i]?.id ?? null));
-
     // Snake draft: 2 rounds, first drafter rotates each race.
     const seatOrder = this.players.map((p) => p.id);
-    const rotated = [...seatOrder.slice(this.firstDrafter % n), ...seatOrder.slice(0, this.firstDrafter % n)];
-    const totalTickets = this.tickets.length;
+    const k = this.firstDrafter % n;
+    const rotated = [...seatOrder.slice(k), ...seatOrder.slice(0, k)];
     const order = [...rotated, ...rotated.slice().reverse()];
-    this.draftOrder = order.slice(0, Math.min(order.length, totalTickets));
+    this.draftOrder = order.slice(0, Math.min(order.length, this.tickets.length));
     this.draftIndex = 0;
 
     // Scouting odds: face-up cards known, secret cards unknown.
     this.odds = estimatePreRaceOdds({
       known: [...this.lib.starters, ...this.faceUp],
-      unknownPool: available.filter((c) => !this.faceUp.includes(c)).concat(this.lib.pool.filter((c) => inHands.has(c.id))),
+      unknownPool: this.lib.pool.filter((c) => !this.faceUp.includes(c)),
       secretCount: n,
       sideBetIds: this.sideBetIds,
       sims: this.oddsSims,
@@ -206,10 +208,40 @@ export class Game {
     this.phase = 'PREVIEW';
   }
 
+  /** Put one card from your hand into this race's deck (during the scouting report, before any betting). */
+  submitCard(playerId: string, cardId: string): Ok {
+    if (this.phase !== 'PREVIEW') return fail('Cards go in before the draft.');
+    const p = this.player(playerId);
+    if (!p) return fail('Unknown player.');
+    if (!p.hand.includes(cardId)) return fail('Pick one of your cards.');
+    this.secretCards.set(playerId, cardId);
+    return { ok: true };
+  }
+
+  autoCard(playerId: string): Ok {
+    const p = this.player(playerId)!;
+    // Bots like cards that push the scouting favourite forward; everyone else gets a random card.
+    let cardId = pick(p.hand, this.rng);
+    if (p.isBot && this.odds) {
+      const fav = (Object.entries(this.odds.win) as [MascotId, number][]).sort((a, b) => b[1] - a[1])[0][0];
+      const good = p.hand.filter((id) => {
+        const c = this.card(id);
+        return c.owner === fav && ((c.move ?? 0) > 0 || c.star) && !c.fall;
+      });
+      if (good.length) cardId = pick(good, this.rng);
+    }
+    return this.submitCard(playerId, cardId);
+  }
+
+  get allCardsIn() {
+    return this.players.every((p) => this.secretCards.has(p.id));
+  }
+
   // ---------------- draft ----------------
   startDraft(): Ok {
     if (this.phase !== 'PREVIEW') return fail('Not in the scouting report.');
-    this.phase = 'DRAFT';
+    for (const p of this.players) if (!this.secretCards.has(p.id)) this.autoCard(p.id);
+    this.phase = this.draftOrder.length ? 'DRAFT' : 'BETS';
     return { ok: true };
   }
 
@@ -235,7 +267,7 @@ export class Game {
     const t = this.ticket(ticketId)!;
     if (t.kind === 'mascot') this.stacks.set(t.mascot!, this.stacks.get(t.mascot!)!.filter((id) => id !== ticketId));
     this.draftIndex++;
-    if (this.draftIndex >= this.draftOrder.length || this.availableTicketIds().length === 0) this.phase = 'CARD_SUBMIT';
+    if (this.draftIndex >= this.draftOrder.length || this.availableTicketIds().length === 0) this.phase = 'BETS';
     return { ok: true };
   }
 
@@ -260,24 +292,22 @@ export class Game {
     return best ? this.draftPick(playerId, best.id) : fail('No tickets left.');
   }
 
-  // ---------------- Safe/Risky, doubling, secret card ----------------
+  // ---------------- Safe/Risky + doubling ----------------
   submitBets(playerId: string, s: SubmitBets): Ok {
-    if (this.phase !== 'CARD_SUBMIT') return fail('Betting is closed.');
-    const p = this.player(playerId);
-    if (!p) return fail('Unknown player.');
-    if (!p.hand.includes(s.cardId)) return fail('Pick one of your cards.');
+    if (this.phase !== 'BETS') return fail('Betting is closed.');
+    if (!this.player(playerId)) return fail('Unknown player.');
     const mine = this.ticketsOf(playerId);
-    for (const o of mine) o.risk = s.risks[o.ticketId] === 'risky' ? 'risky' : 'safe';
+    for (const o of mine) o.risk = s.risks?.[o.ticketId] === 'risky' ? 'risky' : 'safe';
     if (this.raceNo === this.races && mine.length) {
       const dbl = mine.find((o) => o.ticketId === s.doubleTicketId) ?? mine[0];
       mine.forEach((o) => (o.doubled = o === dbl));
     }
-    this.submissions.set(playerId, { ...s });
+    this.betChoices.set(playerId, { risks: { ...(s.risks ?? {}) }, doubleTicketId: s.doubleTicketId });
     return { ok: true };
   }
 
   /** Default choices for bots and anyone who runs out of time. */
-  autoSubmit(playerId: string): Ok {
+  autoBets(playerId: string): Ok {
     const p = this.player(playerId)!;
     const mine = this.ticketsOf(playerId);
     const risks: Record<string, Risk> = {};
@@ -285,27 +315,22 @@ export class Game {
       const t = this.ticket(o.ticketId)!;
       risks[o.ticketId] = p.isBot && this.ticketEv(t, 'risky') > this.ticketEv(t, 'safe') + 0.5 ? 'risky' : 'safe';
     }
-    const backing = new Set(mine.map((o) => this.ticket(o.ticketId)!.mascot).filter(Boolean));
-    const helpful = p.hand.filter((id) => {
-      const c = this.card(id);
-      return c.owner !== 'multi' && backing.has(c.owner) && ((c.move ?? 0) > 0 || c.star) && !c.fall;
-    });
-    const cardId = p.isBot && helpful.length ? pick(helpful, this.rng) : pick(p.hand, this.rng);
     const doubleTicketId = mine.slice().sort((a, b) => this.ticketEv(this.ticket(b.ticketId)!) - this.ticketEv(this.ticket(a.ticketId)!))[0]?.ticketId;
-    return this.submitBets(playerId, { risks, cardId, doubleTicketId });
+    return this.submitBets(playerId, { risks, doubleTicketId });
   }
 
-  get allSubmitted() {
-    return this.players.every((p) => this.submissions.has(p.id));
+  get allBetsIn() {
+    return this.players.every((p) => this.betChoices.has(p.id));
   }
 
   // ---------------- the race ----------------
   startRace(): Ok {
-    if (this.phase !== 'CARD_SUBMIT') return fail('Not ready to race.');
-    for (const p of this.players) if (!this.submissions.has(p.id)) this.autoSubmit(p.id);
+    if (this.phase !== 'BETS') return fail('Not ready to race.');
+    for (const p of this.players) if (!this.secretCards.has(p.id)) this.autoCard(p.id);
+    for (const p of this.players) if (!this.betChoices.has(p.id)) this.autoBets(p.id);
     const secrets: RaceCard[] = [];
     for (const p of this.players) {
-      const id = this.submissions.get(p.id)!.cardId;
+      const id = this.secretCards.get(p.id)!;
       p.hand = p.hand.filter((c) => c !== id);
       this.cardOwners.set(id, p.id);
       secrets.push(this.card(id));
@@ -348,15 +373,20 @@ export class Game {
       locked: p > L.lockAbove || p <= 0,
     });
     const both = (p: number) => ({ yes: side(p), no: side(1 - p) });
-    const markets: LiveMarket[] = [];
+    const all: LiveMarket[] = [];
     const racing = race.mascots.filter((m) => m.status === 'racing');
     const name = (id: MascotId) => mascotName(this.config, id);
-    if (race.openPlaces.includes(1)) for (const m of racing) markets.push({ id: `win-${m.id}`, kind: 'win', mascot: m.id, question: `${name(m.id)} wins`, ...both(odds.win[m.id]) });
-    if (race.openPlaces.some((p) => p <= 2)) for (const m of racing) markets.push({ id: `top2-${m.id}`, kind: 'top2', mascot: m.id, question: `${name(m.id)} finishes top 2`, ...both(odds.top2[m.id]) });
-    for (const m of racing) markets.push({ id: `dq-${m.id}`, kind: 'dq', mascot: m.id, question: `${name(m.id)} gets disqualified`, ...both(odds.dq[m.id]) });
-    markets.push({ id: 'another-dq', kind: 'anotherDq', question: 'Anyone else gets disqualified', ...both(odds.anotherDq) });
-    // Drop questions that are already settled (nothing to bet on).
-    this.liveMarkets = markets.filter((m) => m.yes.p >= 0.01 && m.yes.p <= 0.99);
+    if (race.openPlaces.includes(1)) for (const m of racing) all.push({ id: `win-${m.id}`, kind: 'win', mascot: m.id, question: `${name(m.id)} wins`, ...both(odds.win[m.id]) });
+    if (race.openPlaces.some((p) => p <= 2)) for (const m of racing) all.push({ id: `top2-${m.id}`, kind: 'top2', mascot: m.id, question: `${name(m.id)} finishes top 2`, ...both(odds.top2[m.id]) });
+    for (const m of racing) all.push({ id: `dq-${m.id}`, kind: 'dq', mascot: m.id, question: `${name(m.id)} gets disqualified`, ...both(odds.dq[m.id]) });
+    all.push({ id: 'another-dq', kind: 'anotherDq', question: 'Anyone else gets disqualified', ...both(odds.anotherDq) });
+
+    // Show only a few: the most suspenseful (closest to a coin flip), one per kind first.
+    const open = all.filter((m) => m.yes.p >= 0.05 && m.yes.p <= 0.95).sort((a, b) => Math.abs(a.yes.p - 0.5) - Math.abs(b.yes.p - 0.5));
+    const chosen: LiveMarket[] = [];
+    for (const m of open) if (chosen.length < L.marketsShown && !chosen.some((c) => c.kind === m.kind)) chosen.push(m);
+    for (const m of open) if (chosen.length < L.marketsShown && !chosen.includes(m)) chosen.push(m);
+    this.liveMarkets = chosen;
     this.phase = 'FOLD_INTERMISSION';
   }
 
@@ -394,31 +424,89 @@ export class Game {
   }
 
   // ---------------- payout & reveal ----------------
+  /** What a player's tickets pay for a given race outcome (live bets not included). */
+  private ticketLines(playerId: string, mascots: MascotState[], log: RaceEvent[]): PayoutLine[] {
+    const place = new Map(mascots.map((m) => [m.id, m]));
+    const ordinal = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
+    const lines: PayoutLine[] = [];
+    for (const o of this.ticketsOf(playerId)) {
+      const t = this.ticket(o.ticketId)!;
+      let amount: number, detail: string;
+      if (t.kind === 'mascot') {
+        const m = place.get(t.mascot!)!;
+        amount = (t[o.risk] as PayoutRow)[m.payoutPlace! - 1];
+        detail = `${m.status === 'dq' ? 'DQ, ' : ''}${ordinal(m.payoutPlace!)}`;
+      } else {
+        const happened = SIDE_BET_BY_ID.get(t.sideBetId!)!.test(log, this.config);
+        const row = t[o.risk] as { correct: number; wrong: number };
+        amount = happened ? row.correct : row.wrong;
+        detail = happened ? 'It happened' : "Didn't happen";
+      }
+      if (o.doubled) amount *= 2;
+      lines.push({ label: `${this.ticketLabel(t)}, ${o.risk === 'risky' ? 'Risky' : 'Safe'}${o.doubled ? ', doubled' : ''}`, amount, detail });
+    }
+    return lines;
+  }
+
+  /**
+   * For each secret card: replay the exact same race (same deck order, same reshuffle seeds)
+   * with that card doing nothing, and compare everyone's ticket winnings.
+   */
+  private measureImpacts(): CardImpact[] {
+    const race = this.race!;
+    const total = (pid: string, mascots: MascotState[], log: RaceEvent[]) => this.ticketLines(pid, mascots, log).reduce((s, l) => s + l.amount, 0);
+    const actual = new Map(this.players.map((p) => [p.id, total(p.id, race.mascots, race.log)]));
+    const impacts: CardImpact[] = [];
+    for (const [cardId, by] of this.cardOwners) {
+      if (!this.player(by)) continue;
+      const replay = new Race(race.cards, this.config, { neutralize: new Set([cardId]) });
+      const seeds = this.raceSeeds.map((s) => s.seed);
+      let i = 0;
+      // Same seeds in the same order; if the replay needs more reshuffles than really happened, keep it deterministic.
+      const nextRng = () => makeRng(seeds[i++] ?? (this.gameSeed + i * 7919) >>> 0);
+      replay.start(nextRng());
+      let guard = 0;
+      while (replay.phase !== 'ended' && guard++ < 5000) {
+        if (replay.phase === 'awaitingReshuffle') replay.reshuffle(nextRng());
+        else replay.flipNext();
+      }
+      const effects = this.players
+        .map((p) => ({ playerId: p.id, delta: actual.get(p.id)! - total(p.id, replay.mascots, replay.log) }))
+        .filter((e) => e.delta !== 0)
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+      // What the card did to each mascot when it flipped: + for forward/up/finish, − for back/down/out.
+      const score = new Map<MascotId, number>();
+      const bump = (m: MascotId, d: number) => score.set(m, (score.get(m) ?? 0) + d);
+      for (const e of race.log) {
+        if (!('cardId' in e) || e.cardId !== cardId) continue;
+        if (e.type === 'MOVED') bump(e.mascot, e.to - e.from);
+        else if (e.type === 'RECOVERED' || e.type === 'FINISHED') bump(e.mascot, 2);
+        else if (e.type === 'FELL') bump(e.mascot, -2);
+        else if (e.type === 'TURNED') bump(e.mascot, e.facing === -1 ? -2 : 2);
+        else if (e.type === 'DQ') bump(e.mascot, -10);
+      }
+      const touched: CardImpact['touched'] = [];
+      for (const [mascot, sc] of score) {
+        if (sc === 0) continue;
+        for (const o of this.owned.values()) {
+          const t = this.ticket(o.ticketId);
+          if (t?.mascot === mascot && this.player(o.playerId) && !touched.some((x) => x.playerId === o.playerId && x.mascot === mascot)) {
+            touched.push({ playerId: o.playerId, mascot, helped: sc > 0 });
+          }
+        }
+      }
+      impacts.push({ by, cardId, effects, touched });
+    }
+    return impacts;
+  }
+
   private settle() {
     const race = this.race!;
     const log = race.log;
-    const place = new Map(race.mascots.map((m) => [m.id, m]));
     const sideHappened = new Map(this.sideBetIds.map((id) => [id, SIDE_BET_BY_ID.get(id)!.test(log, this.config)]));
-    const ordinal = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
 
     const players = this.players.map((p) => {
-      const lines: PayoutLine[] = [];
-      for (const o of this.ticketsOf(p.id)) {
-        const t = this.ticket(o.ticketId)!;
-        let amount: number, detail: string;
-        if (t.kind === 'mascot') {
-          const m = place.get(t.mascot!)!;
-          amount = (t[o.risk] as PayoutRow)[m.payoutPlace! - 1];
-          detail = `${m.status === 'dq' ? 'DQ, ' : ''}${ordinal(m.payoutPlace!)}`;
-        } else {
-          const happened = sideHappened.get(t.sideBetId!)!;
-          const row = t[o.risk] as { correct: number; wrong: number };
-          amount = happened ? row.correct : row.wrong;
-          detail = happened ? 'It happened' : "Didn't happen";
-        }
-        if (o.doubled) amount *= 2;
-        lines.push({ label: `${this.ticketLabel(t)}, ${o.risk === 'risky' ? 'Risky' : 'Safe'}${o.doubled ? ', doubled' : ''}`, amount, detail });
-      }
+      const lines = this.ticketLines(p.id, race.mascots, log);
       for (const b of this.liveBets.filter((x) => x.playerId === p.id)) {
         const yes = this.liveOutcome(b);
         const won = b.side === 'yes' ? yes : !yes;
@@ -431,11 +519,11 @@ export class Game {
       return { playerId: p.id, lines, delta: p.balance - before, balanceBefore: before, balanceAfter: p.balance };
     });
 
-    const reveal = this.players.map((p) => {
-      const cardId = this.submissions.get(p.id)!.cardId;
+    const reveal = this.players.filter((p) => this.secretCards.has(p.id)).map((p) => {
+      const cardId = this.secretCards.get(p.id)!;
       const flips = log.filter((e) => e.type === 'CARD_FLIPPED' && e.cardId === cardId).map((e) => e.flip);
       const first = flips[0];
-      const summary = first === undefined ? [] : log.filter((e) => e.flip === first && 'cardId' in e && e.cardId === cardId && e.type !== 'CARD_FLIPPED').map((e) => describeEvent(e, this.config));
+      const summary = first === undefined ? [] : log.filter((e) => e.flip === first && 'cardId' in e && e.cardId === cardId && e.type !== 'CARD_FLIPPED').map((e) => describeEvent(e, this.config)).filter(Boolean);
       return { playerId: p.id, cardId, cardText: cardText(this.config, this.card(cardId)), flips, summary };
     });
 
@@ -445,9 +533,9 @@ export class Game {
       sideBets: this.sideBetIds.map((id) => ({ id, text: SIDE_BET_BY_ID.get(id)!.text(this.config), happened: sideHappened.get(id)! })),
       players,
       reveal,
+      impacts: this.measureImpacts(),
       seeds: this.raceSeeds.slice(),
       log: race.log.slice(),
-      suited: { ...this.suited },
     });
     this.phase = 'PAYOUT';
   }
@@ -505,14 +593,15 @@ export class Game {
     return { ok: true };
   }
 
-  /** Remove a player mid-game (host kicked them). Their tickets stay unowned for payout purposes. */
+  /** Remove a player mid-game (host kicked them). Their tickets go unowned. */
   removePlayer(playerId: string) {
     this.players = this.players.filter((p) => p.id !== playerId);
     this.draftOrder = this.draftOrder.filter((id, i) => i < this.draftIndex || id !== playerId);
-    this.submissions.delete(playerId);
+    this.betChoices.delete(playerId);
+    if (!this.race) this.secretCards.delete(playerId);
     this.liveBets = this.liveBets.filter((b) => b.playerId !== playerId);
     for (const [id, o] of this.owned) if (o.playerId === playerId) this.owned.delete(id);
-    if (this.phase === 'DRAFT' && (this.draftIndex >= this.draftOrder.length || this.availableTicketIds().length === 0)) this.phase = 'CARD_SUBMIT';
+    if (this.phase === 'DRAFT' && (this.draftIndex >= this.draftOrder.length || this.availableTicketIds().length === 0)) this.phase = 'BETS';
   }
 }
 
@@ -532,7 +621,7 @@ export function describeEvent(e: RaceEvent, config: GameConfig = DEFAULT_CONFIG)
     case 'COLLIDED': return `${n(e.mascot)} crashes into ${n(e.victim)}`;
     case 'DQ': return `${n(e.mascot)} is disqualified (${{ knockout: 'knocked out', 'out-back': 'off the back', 'out-side': 'off the side', folded: 'folded under the mat' }[e.reason]})`;
     case 'FINISHED': return `${n(e.mascot)} crosses the line in ${['1st', '2nd', '3rd', '4th'][e.place - 1]}`;
-    case 'NO_EFFECT': return e.mascot ? `Nothing happens to ${n(e.mascot)} (${e.why})` : 'Nothing happens';
+    case 'NO_EFFECT': return e.why === 'neutralized' ? '' : e.mascot ? `Nothing happens to ${n(e.mascot)} (${e.why})` : 'Nothing happens';
     case 'TRACK_FOLDED': return `The track folds at space ${e.line}`;
     default: return '';
   }

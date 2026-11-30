@@ -10,6 +10,8 @@ export type RacePhase = 'ready' | 'running' | 'awaitingReshuffle' | 'ended';
 export interface RaceOptions {
   /** Emit a SNAPSHOT after every flip (needed for side-bet predicates). Default true. */
   snapshots?: boolean;
+  /** Cards that do nothing when flipped (used to measure what a secret card changed). */
+  neutralize?: Set<string>;
 }
 
 // Distributive Omit so each event variant keeps its own fields.
@@ -148,6 +150,7 @@ export class Race {
   // ---------------- rules ----------------
 
   private applyCard(card: RaceCard) {
+    if (this.opts.neutralize?.has(card.id)) return this.emit({ type: 'NO_EFFECT', cardId: card.id, why: 'neutralized' });
     if (card.owner === 'multi') {
       const racing = this.mascots.filter((m) => m.status === 'racing');
       if (!racing.length) return this.emit({ type: 'NO_EFFECT', cardId: card.id, why: 'nobody racing' });

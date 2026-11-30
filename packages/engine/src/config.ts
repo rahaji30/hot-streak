@@ -3,6 +3,7 @@ import mascotsJson from '../config/mascots.json';
 import deckJson from '../config/deck.json';
 import ticketsJson from '../config/tickets.json';
 import liveJson from '../config/live.json';
+import animalsJson from '../config/animals.json';
 import type { CardEffect, MascotDef, MascotId, RaceCard, TrackConfig } from './types';
 
 export type PayoutRow = [number, number, number, number];
@@ -27,7 +28,12 @@ export interface LiveConfig {
   lockAbove: number;
   maxStakeShare: number;
   minStake: number;
+  /** How many live questions to show at a fold. */
+  marketsShown: number;
 }
+
+export interface Animal { name: string; emoji: string }
+export const ANIMALS: Animal[] = (animalsJson as { animals: Animal[] }).animals;
 
 export interface DeckConfig {
   mascotCards: (CardEffect & { label: string })[];

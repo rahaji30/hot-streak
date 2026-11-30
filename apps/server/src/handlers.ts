@@ -267,11 +267,12 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, o
     );
 
     socket.on('game:pick', (ticketId, ack) => playerAction((room, pid) => session(room)?.pick(pid, String(ticketId)) ?? { ok: false, message: 'No game running.' }, ack));
-    socket.on('game:submit', (bets, ack) =>
+    socket.on('game:card', (cardId, ack) => playerAction((room, pid) => session(room)?.card(pid, String(cardId ?? '')) ?? { ok: false, message: 'No game running.' }, ack));
+    socket.on('game:bets', (bets, ack) =>
       playerAction((room, pid) => {
         if (!bets || typeof bets !== 'object') return { ok: false, message: 'Bad request.' };
         const risks = Object.fromEntries(Object.entries(bets.risks ?? {}).map(([k, v]) => [String(k), v === 'risky' ? ('risky' as const) : ('safe' as const)]));
-        return session(room)?.submit(pid, { risks, cardId: String(bets.cardId ?? ''), doubleTicketId: bets.doubleTicketId ? String(bets.doubleTicketId) : undefined }) ?? { ok: false, message: 'No game running.' };
+        return session(room)?.bets(pid, { risks, doubleTicketId: bets.doubleTicketId ? String(bets.doubleTicketId) : undefined }) ?? { ok: false, message: 'No game running.' };
       }, ack),
     );
     socket.on('game:live', (bet, ack) =>

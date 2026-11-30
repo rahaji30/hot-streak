@@ -2,15 +2,60 @@
   "$comment": "ALL VALUES ARE PLACEHOLDERS until photos of the physical tickets arrive. Mascot tickets pay by finish place [1st, 2nd, 3rd, 4th]; 4th always pays 0. Side-bet tickets pay if the thing happens (correct) or not (wrong). Negative = you lose points. To change one ticket only, add it under overrides, e.g. \"gobbler.top\": { \"risky\": [20, 1, -4, 0] }.",
   "startingBalance": 0,
   "mascot": {
-    "top":    { "safe": [8, 5, 2, 0], "risky": [16, 1, -3, 0] },
-    "middle": { "safe": [6, 4, 2, 0], "risky": [12, 1, -2, 0] },
-    "bottom": { "safe": [5, 3, 1, 0], "risky": [10, 0, -2, 0] }
+    "top": {
+      "safe": [
+        8,
+        5,
+        2,
+        0
+      ],
+      "risky": [
+        16,
+        1,
+        -3,
+        0
+      ]
+    },
+    "middle": {
+      "safe": [
+        6,
+        4,
+        2,
+        0
+      ],
+      "risky": [
+        12,
+        1,
+        -2,
+        0
+      ]
+    },
+    "bottom": {
+      "safe": [
+        5,
+        3,
+        1,
+        0
+      ],
+      "risky": [
+        10,
+        0,
+        -2,
+        0
+      ]
+    }
   },
   "sideBet": {
-    "safe":  { "correct": 4, "wrong": 0 },
-    "risky": { "correct": 8, "wrong": -3 }
+    "safe": {
+      "correct": 4,
+      "wrong": 0
+    },
+    "risky": {
+      "correct": 8,
+      "wrong": -3
+    }
   },
   "overrides": {},
-  "sideBetsPerRace": 6,
+  "sideBetsPerRace": 2,
   "races": 3
 }

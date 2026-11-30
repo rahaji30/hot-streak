@@ -65,11 +65,17 @@ describe('full game', () => {
           const t = game.tickets.find((x) => x.available);
           if (t) h.emit('game:pick', t.id);
         }
-        if (game.phase === 'CARD_SUBMIT' && !priv.submitted && lastPhase !== `submit${game.raceNo}`) {
-          lastPhase = `submit${game.raceNo}`;
-          const risks = Object.fromEntries(priv.tickets.map((t, k) => [t.ticketId, k === 0 ? ('risky' as const) : ('safe' as const)]));
-          h.emit('game:submit', { risks, cardId: priv.hand[0].id, doubleTicketId: priv.tickets[1]?.ticketId });
+        if (game.phase === 'PREVIEW' && !priv.secretCard && lastPhase !== `card${game.raceNo}`) {
+          lastPhase = `card${game.raceNo}`;
+          h.emit('game:card', priv.hand[0].id);
         }
+        if (game.phase === 'DRAFT' && !priv.secretCard) leaks.push('secret card missing during draft');
+        if (game.phase === 'BETS' && !priv.betsIn && lastPhase !== `bets${game.raceNo}`) {
+          lastPhase = `bets${game.raceNo}`;
+          const risks = Object.fromEntries(priv.tickets.map((t, k) => [t.ticketId, k === 0 ? ('risky' as const) : ('safe' as const)]));
+          h.emit('game:bets', { risks, doubleTicketId: priv.tickets[1]?.ticketId });
+        }
+        if (game.cardsIn.length && JSON.stringify(game).includes(priv.secretCard?.id ?? '§') && game.phase !== 'RACE' && game.phase !== 'FOLD_INTERMISSION' && game.phase !== 'PAYOUT' && game.phase !== 'CARD_REVEAL' && game.phase !== 'FINAL_RESULTS') leaks.push('secret card id in public view before race');
         if (game.phase === 'FOLD_INTERMISSION' && !priv.liveDone) {
           sawFold = true;
           const m = game.live!.markets.find((x) => !x.yes.locked);
@@ -92,7 +98,7 @@ describe('full game', () => {
 
     console.log('phases seen by phones:', [...seenPhases].join(' '));
     expect(leaks).toEqual([]);
-    expect([...seenPhases]).toEqual(expect.arrayContaining(['PREVIEW', 'DRAFT', 'CARD_SUBMIT', 'RACE', 'PAYOUT', 'CARD_REVEAL', 'FINAL_RESULTS']));
+    expect([...seenPhases]).toEqual(expect.arrayContaining(['PREVIEW', 'DRAFT', 'BETS', 'RACE', 'PAYOUT', 'CARD_REVEAL', 'FINAL_RESULTS']));
     const g = done.game!;
     expect(g.history).toHaveLength(3);
     expect(g.final!.standings).toHaveLength(4);

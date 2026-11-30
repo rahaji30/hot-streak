@@ -40,3 +40,4 @@
 
 .demo > *, .demo__head > * { min-width: 0; }
 body:has(.demo) { overflow-x: clip; }
+.phoneframe__screen .builder2 { height: 600px; }

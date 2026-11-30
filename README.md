@@ -2,7 +2,7 @@
 
 A digital, family-game-night version of the Hot Streak racing game. One screen (TV or laptop) shows the race; everyone plays on their phone by scanning a QR code. No app, no accounts, virtual points only.
 
-**What's in it:** QR lobby → selfie caricatures and team jerseys → 3 races, each with a scouting report, snake draft, Safe/Risky bets, a secret card, an animated race with commentary and sound, live bets when the track folds, payouts, the "who put in what" reveal → final results with fortunes → play again. Computer players fill in when you're short on people.
+**What's in it:** QR lobby → selfie caricatures and team jerseys → 4 random animals race each game → 3 races, each with a scouting report where you slip in a secret card, a snake draft, Safe/Risky bets, an animated race with commentary and sound, live bets when the track folds, payouts, the "who put in what" reveal (with whose bets each card helped or hurt) → final results with fortunes → play again. Computer players fill in when you're short on people.
 
 ---
 
@@ -50,14 +50,14 @@ Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a
 | Step | TV | Phones |
 |---|---|---|
 | Lobby | QR code, room code, who's in | Type a name |
-| Make your racer | Everyone's caricature appears | Selfie (optional) → tweak face → jersey |
-| Scouting report | Face-up race cards per mascot, win %, side bets | Your 3 secret cards |
-| Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away) |
-| Set your bets | Who's locked in | Safe/Risky per ticket, double one (race 3), pick your secret card |
-| Race | Animated track, card flips, commentary, sound | Your tickets live; buzz when your card is in play; emotes |
-| Track folds | Live bet prices + countdown | Live bets (up to 25% of your points) |
+| Make your racer | Everyone's caricature appears | Selfie (optional), then swipe through one feature at a time with your character always in view |
+| Scouting report | This race's animals, face-up cards, win %, the 2 side bets, who's put a card in | Pick 1 of your 3 cards to slip into the deck (before any betting) |
+| Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away); your card stays on screen |
+| Safe or Risky? | Who's locked in | Safe/Risky per ticket, double one (race 3); your card stays on screen |
+| Race | Animated track, card flips, commentary, sound | Your tickets live; your card lights up and buzzes when it's in play; emotes |
+| Track folds | 3 live bet questions + countdown | Live bets (up to 25% of your points) |
 | Payout | Results, side bets, everyone's winnings, replay | Your line-by-line payout |
-| Who put in what | Everyone's secret card and what it did | Your card |
+| Who put in what | Everyone's secret card, the biggest swing, and whose bets each card helped or hurt | Your card, who it helped or cost, and whose card hit you hardest |
 | Final | Champion, leaderboard, fortunes | Your rank and fortune |
 
 **Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Sound starts off (browsers require a click); turn it on from the top bar.
@@ -79,10 +79,11 @@ In the lobby: lock the room, remove a player (✕ on their tile), add computer p
 | File | What it controls |
 |---|---|
 | `packages/engine/config/track.json` | Track length, start space, stars, fold lines, final stretch |
-| `packages/engine/config/mascots.json` | Mascot names, lanes, swerve direction, colors |
+| `packages/engine/config/mascots.json` | Lanes, swerve direction, colors |
+| `packages/engine/config/animals.json` | The animals that can race (4 picked at random each game) |
 | `packages/engine/config/deck.json` | Racing cards, starter cards, deck size, hand size, burn count |
-| `packages/engine/config/tickets.json` | Every payout value, starting balance, side bets per race, number of races |
-| `packages/engine/config/live.json` | Live-bet window, pricing, locks, stake cap |
+| `packages/engine/config/tickets.json` | Every payout value, starting balance, side bets per race (2), number of races |
+| `packages/engine/config/live.json` | Live-bet window, pricing, locks, stake cap, questions shown per fold (3) |
 | `packages/engine/content/fortunes.json` | Final fortunes, one pool per exact amount |
 | `packages/tokens/src/tokens.json` | Design tokens: colors, type, spacing, motion |
 
@@ -90,9 +91,9 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 
 ### Placeholders (labeled in the config files)
 - **All ticket payouts**, the side-bet payouts and the starting balance (0), until photos of the real tickets.
-- **Track geometry** (18 spaces, start on 3, stars 7/11/14/16, folds at 3/6/9, final stretch from 14).
+- **Track geometry** (18 spaces, start on 3, 3 stars on 6/11/16, folds at 3/6/9, final stretch from 14).
 - **Starter cards** (all "Move 2").
-- **Mascot display names** (Waffles, Comet, Pickles, Duchess; internal ids are the originals).
+- **Racers:** 4 random animals per game (internal lane ids are the original mascots; rules belong to the lane).
 - **Fortunes:** 3 written per amount for $0–30, 2 for $31–60, 1 for $61–100, 4 for 100+. Missing amounts show a labeled `[PLACEHOLDER]`.
 
 ### Rule interpretations to check against the physical game
@@ -105,10 +106,11 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 7. **Green cards** never cause collisions and stop mascots on the last space before the finish.
 8. **Draft:** only the top ticket of each mascot's stack can be taken; you may take two tickets on the same mascot.
 9. **Race 3 doubling** is required (defaults to your first ticket if you don't choose).
-10. **Live bets:** "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
-11. **Side bets:** race 1 draws 6 of the 12 questions; each later race swaps one out for a new one.
-12. **In the suit:** 4 random players each race.
-13. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
+10. **Live bets:** only the 3 most suspenseful questions are shown (closest to 50/50, one of each kind first). "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
+11. **Side bets:** 2 fresh random questions each race. With 8 players there are only 14 tickets, so the last 2 picks of the draft are skipped.
+12. **Secret card first:** you choose it during the scouting report, before the draft. Anyone who doesn't choose in time gets a random card from their hand.
+13. **"Who affected whose bets":** each secret card's effect is measured by replaying the exact same race (same deck order and shuffle seeds) with that card doing nothing, then comparing everyone's ticket winnings (live bets not included). When a card changed no payouts, the reveal shows whose mascot bets it pushed forward or set back.
+14. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
 
 ---
 
@@ -117,7 +119,7 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 ```bash
 pnpm dev                        # server :3000 + Vite :5173 with hot reload (QR points at :5173)
 HS_TIMING=quick pnpm start      # every timer 4× faster, for testing a whole game quickly
-pnpm test                       # engine (32) + server (24) tests, incl. a full 3-race game over sockets
+pnpm test                       # engine (36) + server (24) tests, incl. a full 3-race game over sockets
 pnpm typecheck
 ```
 

@@ -305,3 +305,91 @@
 }
 .perror--pause { background: var(--hs-status-warning); color: var(--hs-text-inverse); text-align: center; }
 .tv--game .tv__bar { position: relative; z-index: 13; }
+
+/* ---------- Animals, card-first, swings ---------- */
+.mbadge__face { place-items: center; background: var(--hs-surface-inverse); }
+.mbadge__emoji { font-size: 32px; line-height: 1; }
+.mbadge--big .mbadge__emoji { font-size: clamp(34px, 3.2cqw, 60px); }
+.whoin { display: inline-flex; gap: 6px; }
+.whoin > span { opacity: .3; transition: opacity var(--hs-motion-press-duration); }
+.whoin > span.is-done { opacity: 1; }
+.reveal__head { display: grid; gap: 8px; }
+.reveal__big { margin: 0; font-size: var(--hs-type-tv-body); color: var(--hs-text-secondary); }
+.reveal__big b { color: var(--hs-text-primary); }
+.reveal li.is-biggest { box-shadow: inset 0 0 0 3px var(--hs-action-primary); }
+.swings { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.swings li { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.swings li.is-win { color: var(--hs-status-win); }
+.swings li.is-loss { color: var(--hs-status-loss); }
+.swings li.is-none { color: var(--hs-text-muted); font-weight: 400; }
+.oddslist__emoji { font-size: 22px; line-height: 1; }
+.mycard { display: grid; justify-items: center; }
+.mycards {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: var(--hs-radius-card); background: var(--hs-surface-raised);
+  box-shadow: inset 0 0 0 2px var(--hs-border-subtle);
+}
+.mycards.is-inplay { box-shadow: inset 0 0 0 3px var(--hs-action-primary); animation: hs-slot-in var(--hs-motion-reveal-duration) var(--hs-motion-reveal-easing); }
+.mycards__main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mycards__label { font-weight: 700; }
+.mycards.is-inplay .mycards__label { color: var(--hs-action-primary); font-family: var(--hs-type-family-display); font-size: 20px; }
+.mycards__rest { display: flex; gap: 4px; }
+.mycards__rest .hs-card--sm { width: 54px; height: 74px; padding: 9px 5px 5px; }
+.mycards__rest .hs-card__who { font-size: 8px; }
+.mycards__rest .hs-card__what { font-size: 11px; }
+.mycards > .mycards__main .hs-card--sm { width: 70px; height: 96px; }
+
+/* ---------- Swipeable avatar builder ---------- */
+.builder2 {
+  height: min(calc(100dvh - 2 * var(--hs-space-screen) - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 820px);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.builder2 > * { flex: none; }
+.builder2__stage { flex: 1 1 auto; position: relative; display: grid; place-items: center; min-height: 160px; border-radius: var(--hs-radius-card); background: var(--hs-surface-raised); box-shadow: inset 0 -8px 0 var(--seat); overflow: hidden; }
+.builder2__portrait { height: 100%; max-height: 300px; aspect-ratio: 120 / 140; padding-top: 8px; }
+.builder2__portrait svg { width: 100%; height: 100%; }
+.builder2__surprise { position: absolute; top: 6px; right: 6px; }
+.builder2__note { margin: 0; padding: 8px 12px; border-radius: var(--hs-radius-control); background: var(--hs-surface-overlay); color: var(--hs-text-secondary); font-size: 14px; }
+.builder2__head { display: flex; justify-content: space-between; align-items: baseline; }
+.builder2__head b { font-family: var(--hs-type-family-display); font-weight: 800; font-stretch: 85%; font-size: 24px; }
+.builder2__head span { color: var(--hs-text-muted); font-size: 14px; }
+.builder2__dots { display: flex; gap: 4px; }
+.builder2__dots button { flex: 1; height: 6px; border: 0; border-radius: 3px; background: var(--hs-border-subtle); padding: 0; cursor: pointer; }
+.builder2__dots button.is-done { background: var(--hs-border-strong); }
+.builder2__dots button.is-on { background: var(--hs-action-primary); }
+.builder2__rail {
+  height: 200px;
+  display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain; min-height: 0;
+}
+.builder2__rail::-webkit-scrollbar { display: none; }
+.builder2__step { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; padding: 2px; }
+.builder2__nav { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.builder2__done { border: 0; background: none; color: var(--hs-text-secondary); font: 700 15px var(--hs-type-family-body); text-decoration: underline; text-underline-offset: 3px; min-height: 36px; cursor: pointer; }
+.step__opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.step__opts .hs-chip { min-height: 48px; padding: 0 18px; font-size: 16px; }
+.step__opts--swatches { gap: 12px; }
+.step__opts--swatches .swatch { width: 52px; height: 52px; }
+.step__selfie { display: grid; gap: 8px; }
+.step__selfie .hs-btn { min-height: 50px; }
+.step__selfie p { margin: 0; color: var(--hs-text-secondary); }
+.step__range { display: grid; gap: 6px; padding-top: 10px; }
+.step__range input { width: 100%; accent-color: var(--hs-action-primary); min-height: 48px; }
+.step__rangelabels { display: flex; justify-content: space-between; color: var(--hs-text-muted); font-size: 14px; }
+.step__team { display: grid; gap: 8px; }
+.step__team .teams { max-height: 170px; }
+.step__number { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.step__number .hs-input { text-align: center; font-size: 28px; font-weight: 800; }
+
+.swings li.is-soft { font-weight: 400; }
+.phone { grid-template-columns: minmax(0, 1fr); }
+.builder2 { width: 100%; min-width: 0; }
+.builder2 > * { min-width: 0; }
+
+/* Compact reveal (fits 8 players) and single-column live bets */
+.reveal { gap: 10px; }
+.reveal li { padding: 10px 12px; gap: 12px; }
+.reveal__what { font-size: clamp(13px, .95cqw, 19px); gap: 2px; }
+.swings { margin-top: 2px; gap: 2px; }
+.swings li .hs-avatar { width: 24px !important; height: 24px !important; }
+.fold__markets { grid-template-columns: minmax(0, 1fr); font-size: var(--hs-type-tv-body); gap: 10px; }

@@ -7,10 +7,12 @@ const fast = { oddsSims: 100 };
 function playToEnd(g: Game, opts: { bet?: boolean } = {}) {
   let guard = 0;
   while (g.phase !== 'FINAL_RESULTS' && guard++ < 5000) {
-    if (g.phase === 'PREVIEW') g.startDraft();
-    else if (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
-    else if (g.phase === 'CARD_SUBMIT') {
-      for (const p of g.players) g.autoSubmit(p.id);
+    if (g.phase === 'PREVIEW') {
+      for (const p of g.players) g.autoCard(p.id);
+      g.startDraft();
+    } else if (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
+    else if (g.phase === 'BETS') {
+      for (const p of g.players) g.autoBets(p.id);
       g.startRace();
     } else if (g.phase === 'RACE') g.flip();
     else if (g.phase === 'FOLD_INTERMISSION') {
@@ -94,7 +96,7 @@ describe('game flow', () => {
     while (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
     for (const p of g.players) {
       const risks = Object.fromEntries(g.ticketsOf(p.id).map((o) => [o.ticketId, 'risky' as const]));
-      g.submitBets(p.id, { risks, cardId: p.hand[0] });
+      g.submitBets(p.id, { risks });
     }
     g.startRace();
     while (g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION') (g.phase === 'RACE' ? g.flip() : g.closeLive());
@@ -111,6 +113,57 @@ describe('game flow', () => {
   });
 });
 
+describe('card first, animals, side bets', () => {
+  it('secret card is chosen during the scouting report, before the draft, and cannot change after', () => {
+    const g = new Game(bots(2), { seed: 40, ...fast });
+    const p = g.players[0];
+    expect(g.submitCard(p.id, 'nope')).toMatchObject({ ok: false });
+    expect(g.submitCard(p.id, p.hand[1]).ok).toBe(true);
+    g.startDraft(); // auto-picks a card for anyone who didn't choose
+    expect(g.secretCards.get(p.id)).toBe(p.hand[1]);
+    expect(g.secretCards.size).toBe(2);
+    expect(g.submitCard(p.id, p.hand[0])).toMatchObject({ ok: false });
+    while (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
+    expect(g.phase).toBe('BETS');
+  });
+
+  it('four different random animals race each game', () => {
+    const a = new Game(bots(2), { seed: 1, ...fast });
+    const names = a.config.mascots.map((m) => m.name);
+    expect(new Set(names).size).toBe(4);
+    expect(a.config.mascots.every((m) => m.emoji)).toBe(true);
+    const others = [2, 3, 4, 5].map((s) => new Game(bots(2), { seed: s, ...fast }).config.mascots.map((m) => m.name).join());
+    expect(new Set([names.join(), ...others]).size).toBeGreaterThan(1);
+  });
+
+  it('2 random side bets each race', () => {
+    const g = new Game(bots(2), { seed: 41, ...fast });
+    expect(g.tickets.filter((t) => t.kind === 'side')).toHaveLength(2);
+    playToEnd(g);
+    for (const r of g.results) expect(r.sideBets).toHaveLength(2);
+  });
+
+  it('reports how much each secret card changed everyone’s winnings; a card that never flipped changed nothing', () => {
+    let checked = 0;
+    for (let s = 50; s < 90 && checked < 3; s++) {
+      const g = new Game(bots(4), { seed: s, ...fast });
+      playToEnd(g);
+      for (const r of g.results) {
+        expect(r.impacts).toHaveLength(4);
+        for (const rev of r.reveal) {
+          const imp = r.impacts.find((i) => i.cardId === rev.cardId)!;
+          expect(imp.by).toBe(rev.playerId);
+          if (rev.flips.length === 0) {
+            expect(imp.effects).toEqual([]);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
 describe('live bets', () => {
   function toFold(seed: number) {
     for (let s = seed; s < seed + 200; s++) {
@@ -119,14 +172,15 @@ describe('live bets', () => {
       while (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
       g.startRace();
       while (g.phase === 'RACE') g.flip();
-      if (g.phase === 'FOLD_INTERMISSION') return g;
+      if (g.phase === 'FOLD_INTERMISSION' && g.liveMarkets.length) return g;
     }
     throw new Error('no fold found');
   }
 
-  it('offers priced markets with both sides; > 85% sides are locked; multiples within 1.1–12×', () => {
+  it('offers at most 3 priced markets with both sides; > 85% sides are locked; multiples within 1.1–12×', () => {
     const g = toFold(10);
     expect(g.liveMarkets.length).toBeGreaterThan(0);
+    expect(g.liveMarkets.length).toBeLessThanOrEqual(3);
     for (const m of g.liveMarkets) {
       for (const s of [m.yes, m.no]) {
         expect(s.multiple).toBeGreaterThanOrEqual(1.1);
@@ -138,22 +192,24 @@ describe('live bets', () => {
 
   it('stake is capped at 25% of balance (min 1) per break, and locked sides are refused', () => {
     const g = toFold(20);
-    const open = g.liveMarkets.find((m) => !m.yes.locked)!;
+    const open = g.liveMarkets.find((m) => !m.yes.locked || !m.no.locked)!;
+    const sideName = open.yes.locked ? 'no' : 'yes';
     expect(g.liveCap('p0')).toBe(1); // balance 0 → min stake 1
-    expect(g.placeLiveBet('p0', open.id, 'yes', 1).ok).toBe(true);
-    expect(g.placeLiveBet('p0', open.id, 'yes', 1).ok).toBe(false);
+    expect(g.placeLiveBet('p0', open.id, sideName, 1).ok).toBe(true);
+    expect(g.placeLiveBet('p0', open.id, sideName, 1).ok).toBe(false);
     const locked = g.liveMarkets.flatMap((m) => [m.yes.locked && ([m.id, 'yes'] as const), m.no.locked && ([m.id, 'no'] as const)]).find(Boolean);
     if (locked) expect(g.placeLiveBet('p1', locked[0], locked[1], 1).ok).toBe(false);
   });
 
   it('settles: win pays stake × (multiple − 1), loss costs the stake', () => {
     const g = toFold(30);
-    const open = g.liveMarkets.find((m) => !m.yes.locked)!;
-    g.placeLiveBet('p0', open.id, 'yes', 1);
+    const open = g.liveMarkets.find((m) => !m.yes.locked || !m.no.locked)!;
+    const sideName = open.yes.locked ? 'no' : 'yes';
+    expect(g.placeLiveBet('p0', open.id, sideName, 1).ok).toBe(true);
     g.closeLive();
     while (g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION') (g.phase === 'RACE' ? g.flip() : g.closeLive());
     const line = g.results[0].players.find((p) => p.playerId === 'p0')!.lines.find((l) => l.label.startsWith('Live'))!;
-    expect(line.detail === 'Won' ? line.amount === Math.max(1, Math.round(open.yes.multiple - 1)) : line.amount === -1).toBe(true);
+    expect(line.detail === 'Won' ? line.amount === Math.max(1, Math.round(open[sideName].multiple - 1)) : line.amount === -1).toBe(true);
   });
 });
 
