@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '@hs/protocol';
 import { RoomManager, DEFAULT_CONFIG, type RoomConfig } from './rooms.js';
 import { attachLobby, type LobbyIo } from './handlers.js';
+import type { Timing } from './session.js';
 
 export interface StartOptions {
   port: number;
@@ -16,6 +17,8 @@ export interface StartOptions {
   staticDir?: string;
   config?: Partial<RoomConfig>;
   sweepIntervalMs?: number;
+  timing?: Timing;
+  oddsSims?: number;
 }
 
 export interface RunningServer {
@@ -49,7 +52,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     pingTimeout: 5_000,
   });
 
-  const lobby = attachLobby(io as unknown as LobbyIo, rooms, opts.joinBase);
+  const lobby = attachLobby(io as unknown as LobbyIo, rooms, opts.joinBase, { timing: opts.timing, oddsSims: opts.oddsSims });
   const sweep = setInterval(lobby.sweep, opts.sweepIntervalMs ?? 15_000);
   sweep.unref();
 
@@ -65,6 +68,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(sweep);
+        for (const code of [...(rooms as unknown as { rooms: Map<string, unknown> }).rooms.keys()]) rooms.close(code);
         io.close(() => resolve());
       }),
   };

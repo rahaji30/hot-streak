@@ -1,13 +1,15 @@
 // Lobby event handlers, transport-agnostic. The real server passes a Socket.IO
 // server; the in-browser demo passes an in-memory stand-in with the same shape.
-import type { Ack } from '@hs/protocol';
+import { cleanAvatar, EMOTES, randomAvatar, type Ack, type GameStateMessage } from '@hs/protocol';
 import type { Room, RoomManager } from './rooms.js';
+import { DEFAULT_TIMING, GameSession, type Timing } from './session.js';
 
 export interface SocketData {
   role?: 'host' | 'player';
   code?: string;
   playerId?: string;
   joinAttempts?: number[];
+  lastEmote?: number;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,13 +32,47 @@ export interface LobbyIo {
 const bad = (message: string, error: 'BAD_REQUEST' | 'NOT_HOST' | 'NOT_ENOUGH_PLAYERS' = 'BAD_REQUEST') =>
   ({ ok: false, error, message }) as const;
 
-export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, now: () => number = Date.now) {
+export interface LobbyOptions {
+  now?: () => number;
+  timing?: Timing;
+  oddsSims?: number;
+}
+
+export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, opts: LobbyOptions = {}) {
+  const now = opts.now ?? Date.now;
+  const timing = opts.timing ?? DEFAULT_TIMING;
   /** playerId → current socket id, so a second tab / old socket is retired. */
   const playerSockets = new Map<string, string>();
   const hostSockets = new Map<string, string>();
 
+  const session = (room: Room) => room.game as GameSession | null;
+
+  const gameStateFor = (room: Room, playerId?: string): GameStateMessage => {
+    const s = session(room);
+    return { game: s?.publicView() ?? null, me: s && playerId ? s.privateView(playerId) : null };
+  };
+
+  /** Personalized game state: the TV gets the public view, each phone also gets its own hand and tickets. */
+  const broadcastGame = (room: Room) => {
+    const hostId = hostSockets.get(room.code);
+    if (hostId) io.sockets.sockets.get(hostId)?.emit('game:state', gameStateFor(room));
+    for (const p of room.players) {
+      const sid = playerSockets.get(p.id);
+      if (sid) io.sockets.sockets.get(sid)?.emit('game:state', gameStateFor(room, p.id));
+    }
+  };
+
   const broadcast = (room: Room) => {
     io.to(room.code).emit('room:state', rooms.snapshot(room, joinBase));
+  };
+
+  const startGame = (room: Room) => {
+    room.game?.dispose();
+    for (const p of room.players) if (!p.avatar) p.avatar = randomAvatar(Math.random, p.name);
+    room.locked = true;
+    const s = new GameSession(room, () => (broadcast(room), broadcastGame(room)), timing, now, opts.oddsSims);
+    room.game = s;
+    return s.start();
   };
 
   const hostRoom = (socket: LobbySocket): Room | null => {
@@ -70,6 +106,7 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, n
       attachHost(socket, room);
       ack({ ok: true, code: room.code, hostToken: room.hostToken, room: rooms.snapshot(room, joinBase) });
       broadcast(room);
+      socket.emit('game:state', gameStateFor(room));
     });
 
     const hostAction = (fn: (room: Room) => Ack<{}> | void, ack?: (r: Ack<{}>) => void) => {
@@ -103,7 +140,41 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, n
         return r.ok ? { ok: true } : bad(r.message, 'NOT_ENOUGH_PLAYERS');
       }, ack),
     );
-    socket.on('host:backToLobby', (ack) => hostAction((room) => rooms.backToLobby(room), ack));
+    socket.on('host:backToLobby', (ack) =>
+      hostAction((room) => {
+        rooms.backToLobby(room);
+        broadcastGame(room);
+      }, ack),
+    );
+    socket.on('host:continue', (ack) =>
+      hostAction((room) => {
+        if (room.phase === 'AVATARS') {
+          const r = startGame(room);
+          return r.ok ? { ok: true } : bad(r.message);
+        }
+        const s = session(room);
+        if (!s) return bad('No game running.');
+        const r = s.hostContinue();
+        return r.ok ? { ok: true } : bad(r.message);
+      }, ack),
+    );
+    socket.on('host:playAgain', (ack) =>
+      hostAction((room) => {
+        const r = startGame(room);
+        return r.ok ? { ok: true } : bad(r.message);
+      }, ack),
+    );
+    socket.on('host:addBot', (ack) =>
+      hostAction((room) => {
+        const r = rooms.addBot(room);
+        return r.ok ? { ok: true } : bad(r.message);
+      }, ack),
+    );
+    socket.on('host:speed', (speed, ack) =>
+      hostAction((room) => {
+        session(room)?.setSpeed(speed === 'fast' ? 'fast' : 'normal');
+      }, ack),
+    );
     socket.on('host:close', (ack) => {
       const room = hostRoom(socket);
       if (!room) return ack?.(bad('Only the host can do that.', 'NOT_HOST'));
@@ -146,7 +217,53 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, n
 
       ack({ ok: true, playerId: player.id, token: player.token, rejoined, room: rooms.snapshot(room, joinBase) });
       broadcast(room);
+      socket.emit('game:state', gameStateFor(room, player.id));
+      session(room)?.presenceChanged();
     });
+
+    // ---------------- in-game actions ----------------
+    const playerAction = (fn: (room: Room, playerId: string) => { ok: true } | { ok: false; message: string } | void, ack?: (r: Ack<{}>) => void) => {
+      const room = socket.data.code ? rooms.get(socket.data.code) : undefined;
+      const pid = socket.data.playerId;
+      if (!room || !pid || socket.data.role !== 'player') return ack?.(bad('Join a room first.'));
+      const r = fn(room, pid) ?? { ok: true as const };
+      rooms.touch(room);
+      ack?.(r.ok ? { ok: true } : bad(r.message));
+    };
+
+    socket.on('avatar:set', (avatar, ack) =>
+      playerAction((room, pid) => {
+        const clean = cleanAvatar(avatar);
+        if (!clean) return { ok: false, message: 'That avatar did not come through. Try again.' };
+        rooms.setAvatar(room, pid, clean);
+        broadcast(room);
+      }, ack),
+    );
+
+    socket.on('emote', (kind) =>
+      playerAction((room, pid) => {
+        if (!EMOTES.includes(kind)) return;
+        const t = now();
+        if (t - (socket.data.lastEmote ?? 0) < 2000) return; // 1 per 2 s
+        socket.data.lastEmote = t;
+        io.to(room.code).emit('emote', { playerId: pid, kind, id: t });
+      }),
+    );
+
+    socket.on('game:pick', (ticketId, ack) => playerAction((room, pid) => session(room)?.pick(pid, String(ticketId)) ?? { ok: false, message: 'No game running.' }, ack));
+    socket.on('game:submit', (bets, ack) =>
+      playerAction((room, pid) => {
+        if (!bets || typeof bets !== 'object') return { ok: false, message: 'Bad request.' };
+        const risks = Object.fromEntries(Object.entries(bets.risks ?? {}).map(([k, v]) => [String(k), v === 'risky' ? ('risky' as const) : ('safe' as const)]));
+        return session(room)?.submit(pid, { risks, cardId: String(bets.cardId ?? ''), doubleTicketId: bets.doubleTicketId ? String(bets.doubleTicketId) : undefined }) ?? { ok: false, message: 'No game running.' };
+      }, ack),
+    );
+    socket.on('game:live', (bet, ack) =>
+      playerAction((room, pid) =>
+        session(room)?.live(pid, String(bet?.marketId ?? ''), bet?.side === 'no' ? 'no' : 'yes', Number(bet?.stake)) ?? { ok: false, message: 'No game running.' },
+      ack),
+    );
+    socket.on('game:liveDone', (ack) => playerAction((room, pid) => session(room)?.markLiveDone(pid) ?? { ok: false, message: 'No game running.' }, ack));
 
     socket.on('player:rename', (name, ack) => {
       const room = socket.data.code ? rooms.get(socket.data.code) : undefined;
@@ -182,6 +299,7 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, n
         playerSockets.delete(socket.data.playerId);
         rooms.disconnect(room, socket.data.playerId);
         broadcast(room);
+        session(room)?.presenceChanged();
       }
     });
   });

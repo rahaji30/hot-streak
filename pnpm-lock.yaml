@@ -17,6 +17,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@hs/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@hs/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -51,6 +54,9 @@ importers:
       '@fontsource/atkinson-hyperlegible':
         specifier: ^5.1.0
         version: 5.3.0
+      '@hs/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@hs/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -98,7 +104,11 @@ importers:
         specifier: ^2.1.5
         version: 2.1.9(@types/node@22.20.7)
 
-  packages/protocol: {}
+  packages/protocol:
+    dependencies:
+      '@hs/engine':
+        specifier: workspace:*
+        version: link:../engine
 
   packages/tokens: {}
 

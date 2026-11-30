@@ -7,10 +7,21 @@ import {
   MIN_PLAYERS,
   cleanName,
   normalizeCode,
+  randomAvatar,
+  type AvatarParams,
   type GamePhase,
   type JoinErrorCode,
   type RoomSnapshot,
 } from '@hs/protocol';
+
+/** Minimal interface so rooms.ts doesn't import the game session (keeps it browser-safe and testable). */
+export interface RoomGame {
+  dispose(): void;
+  removePlayer(playerId: string): void;
+  presenceChanged(): void;
+}
+
+const BOT_NAMES = ['Bot Biscuit', 'Bot Noodle', 'Bot Pretzel', 'Bot Waffle', 'Bot Pickle', 'Bot Muffin', 'Bot Taco', 'Bot Nacho'];
 
 export interface RoomConfig {
   /** How long a disconnected player keeps their seat while the room is in LOBBY. */
@@ -34,6 +45,8 @@ export interface Player {
   seat: number;
   connected: boolean;
   awaySince: number | null;
+  isBot?: boolean;
+  avatar: AvatarParams | null;
 }
 
 export interface Room {
@@ -46,6 +59,7 @@ export interface Room {
   kickedTokens: Set<string>;
   createdAt: number;
   lastActivity: number;
+  game: RoomGame | null;
 }
 
 export type JoinOutcome =
@@ -97,6 +111,7 @@ export class RoomManager {
       kickedTokens: new Set(),
       createdAt: this.now(),
       lastActivity: this.now(),
+      game: null,
     };
     this.rooms.set(code, room);
     return room;
@@ -143,11 +158,37 @@ export class RoomManager {
       seat: this.lowestFreeSeat(room),
       connected: true,
       awaySince: null,
+      avatar: null,
     };
     room.players.push(player);
     room.players.sort((a, b) => a.seat - b.seat);
     room.lastActivity = this.now();
     return { ok: true, player, rejoined: false };
+  }
+
+  /** Computer player for testing or small groups. Always "connected". */
+  addBot(room: Room): JoinOutcome {
+    if (room.phase !== 'LOBBY' && room.phase !== 'AVATARS') return fail('GAME_STARTED');
+    if (room.players.length >= this.config.maxPlayers) return fail('ROOM_FULL');
+    const name = BOT_NAMES.find((n) => !this.nameTaken(room, n)) ?? `Bot ${room.players.length + 1}`;
+    const player: Player = {
+      id: globalThis.crypto.randomUUID().slice(0, 8),
+      token: globalThis.crypto.randomUUID(),
+      name,
+      seat: this.lowestFreeSeat(room),
+      connected: true,
+      awaySince: null,
+      isBot: true,
+      avatar: randomAvatar(Math.random, name.replace('Bot ', '')),
+    };
+    room.players.push(player);
+    room.players.sort((a, b) => a.seat - b.seat);
+    return { ok: true, player, rejoined: false };
+  }
+
+  setAvatar(room: Room, playerId: string, avatar: AvatarParams) {
+    const p = room.players.find((x) => x.id === playerId);
+    if (p) p.avatar = avatar;
   }
 
   rename(room: Room, playerId: string, rawName: string): JoinOutcome {
@@ -176,6 +217,7 @@ export class RoomManager {
     if (!player) return undefined;
     room.kickedTokens.add(player.token);
     this.leave(room, playerId);
+    room.game?.removePlayer(playerId);
     return player;
   }
 
@@ -194,11 +236,14 @@ export class RoomManager {
   }
 
   backToLobby(room: Room) {
+    room.game?.dispose();
+    room.game = null;
     room.phase = 'LOBBY';
     room.locked = false;
   }
 
   close(code: string) {
+    this.get(code)?.game?.dispose();
     this.rooms.delete(normalizeCode(code));
   }
 
@@ -219,6 +264,7 @@ export class RoomManager {
       this.expireSeats(room);
       const anyoneHere = room.hostConnected || room.players.some((p) => p.connected);
       if (!anyoneHere && this.now() - room.lastActivity > this.config.idleRoomTtlMs) {
+        room.game?.dispose();
         this.rooms.delete(room.code);
         removed.push(room.code);
       }
@@ -238,7 +284,7 @@ export class RoomManager {
       hostConnected: room.hostConnected,
       maxPlayers: this.config.maxPlayers,
       minPlayers: MIN_PLAYERS,
-      players: room.players.map(({ id, name, seat, connected, awaySince }) => ({ id, name, seat, connected, awaySince })),
+      players: room.players.map(({ id, name, seat, connected, awaySince, isBot, avatar }) => ({ id, name, seat, connected, awaySince, isBot, avatar })),
       joinUrl: `${joinBase.replace(/\/$/, '')}/play/${room.code}`,
       lobbySeatHoldSeconds: Math.round(this.config.lobbySeatHoldMs / 1000),
     };
