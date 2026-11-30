@@ -1,0 +1,11 @@
+{
+  "$comment": "Live bets during the track-fold intermission. Payout multiple = (1/p) x houseEdge, rounded to 0.1, kept between min and max. A side more likely than lockAbove is locked (too easy).",
+  "windowSeconds": 30,
+  "simulations": 2000,
+  "houseEdge": 0.85,
+  "minMultiple": 1.1,
+  "maxMultiple": 12,
+  "lockAbove": 0.85,
+  "maxStakeShare": 0.25,
+  "minStake": 1
+}

@@ -1,0 +1,33 @@
+{
+  "$comment": "Internal ids are the original mascots; display names are PLACEHOLDERS until custom mascots exist. Lane 0 is the leftmost lane when facing the finish. swerve: which way their swerve cards move them, relative to the way they face.",
+  "mascots": [
+    {
+      "id": "gobbler",
+      "name": "Waffles",
+      "lane": 0,
+      "swerve": "right",
+      "color": "lane-1"
+    },
+    {
+      "id": "hurley",
+      "name": "Comet",
+      "lane": 1,
+      "swerve": "right",
+      "color": "lane-2"
+    },
+    {
+      "id": "dangle",
+      "name": "Pickles",
+      "lane": 2,
+      "swerve": "left",
+      "color": "lane-3"
+    },
+    {
+      "id": "mum",
+      "name": "Duchess",
+      "lane": 3,
+      "swerve": "left",
+      "color": "lane-4"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# One-click hosting on Render (render.com → New → Blueprint → pick this repo).
+# The TV opens https://<your-service>.onrender.com/host and the QR code points
+# phones at that same address, so it works from any phone with internet.
+services:
+  - type: web
+    name: hot-streak
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

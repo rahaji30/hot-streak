@@ -1,1 +1,133 @@
-# hot-streak
+# Hot Streak Digital
+
+A digital, family-game-night version of the Hot Streak racing game. One screen (TV or laptop) shows the race; everyone plays on their phone by scanning a QR code. No app, no accounts, virtual points only.
+
+**What's in it:** QR lobby → selfie caricatures and team jerseys → 3 races, each with a scouting report, snake draft, Safe/Risky bets, a secret card, an animated race with commentary and sound, live bets when the track folds, payouts, the "who put in what" reveal → final results with fortunes → play again. Computer players fill in when you're short on people.
+
+---
+
+## Play it at home (one laptop + everyone's phones)
+
+**One-time setup on the laptop:**
+1. Install [Node.js](https://nodejs.org) version 22 or newer (the "LTS" download).
+2. Open Terminal (Mac) or PowerShell (Windows) and run:
+   ```bash
+   npm install -g pnpm
+   git clone https://github.com/rahaji30/hot-streak.git
+   cd hot-streak
+   pnpm install
+   pnpm build
+   ```
+
+**Each game night:**
+```bash
+cd hot-streak
+pnpm start
+```
+1. Plug the laptop into the TV and open the address it prints, e.g. `http://192.168.1.20:3000/host`. Opening it at that network address (rather than `localhost`) makes sure the QR code points somewhere phones can reach.
+2. Everyone scans the QR code with their phone camera. Phones and laptop must be on the **same Wi‑Fi** (not a guest network).
+3. Too few people? Press **Add computer player**.
+4. **Start game** → everyone makes their racer → **Start race 1**.
+
+If phones can't load the page, the laptop's firewall is probably blocking port 3000: allow it when your computer asks, or in its firewall settings. You can also force the QR address: `PUBLIC_URL=http://192.168.1.20:3000 pnpm start`.
+
+## Host it online (no laptop setup; works from any phone)
+
+The repo includes `render.yaml` for [Render](https://render.com)'s free tier:
+1. Sign in to Render with GitHub → **New → Blueprint** → pick `rahaji30/hot-streak` → **Apply**.
+2. Open `https://<your-service>.onrender.com/host` on the TV. The QR code points phones at that address.
+
+Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a minute. Games live in memory and reset when it restarts.
+
+## Try it in Claude
+
+`pnpm --filter @hs/web build:demo` makes `apps/web/dist-demo/demo.html`: the whole game (TV, server and simulated phones) in one file. The QR code can't work there, because the server runs inside the page. Use the "Add a phone" buttons instead.
+
+---
+
+## How a game goes
+
+| Step | TV | Phones |
+|---|---|---|
+| Lobby | QR code, room code, who's in | Type a name |
+| Make your racer | Everyone's caricature appears | Selfie (optional) → tweak face → jersey |
+| Scouting report | Face-up race cards per mascot, win %, side bets | Your 3 secret cards |
+| Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away) |
+| Set your bets | Who's locked in | Safe/Risky per ticket, double one (race 3), pick your secret card |
+| Race | Animated track, card flips, commentary, sound | Your tickets live; buzz when your card is in play; emotes |
+| Track folds | Live bet prices + countdown | Live bets (up to 25% of your points) |
+| Payout | Results, side bets, everyone's winnings, replay | Your line-by-line payout |
+| Who put in what | Everyone's secret card and what it did | Your card |
+| Final | Champion, leaderboard, fortunes | Your rank and fortune |
+
+**Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Lock room, remove a player, add computer players, play again, back to lobby. Sound starts off (browsers require a click); turn it on from the top bar.
+
+**Refreshes are safe:** a phone or the TV can refresh, lock or drop Wi‑Fi mid-game and comes back to the same seat. A player who's away gets their draft pick and bets made for them, so the game never stalls.
+
+---
+
+## Changing rules and content (no code)
+
+| File | What it controls |
+|---|---|
+| `packages/engine/config/track.json` | Track length, start space, stars, fold lines, final stretch |
+| `packages/engine/config/mascots.json` | Mascot names, lanes, swerve direction, colors |
+| `packages/engine/config/deck.json` | Racing cards, starter cards, deck size, hand size, burn count |
+| `packages/engine/config/tickets.json` | Every payout value, starting balance, side bets per race, number of races |
+| `packages/engine/config/live.json` | Live-bet window, pricing, locks, stake cap |
+| `packages/engine/content/fortunes.json` | Final fortunes, one pool per exact amount |
+| `packages/tokens/src/tokens.json` | Design tokens: colors, type, spacing, motion |
+
+After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races plus a full bot game and prints win rates, race length and side-bet odds. `pnpm --filter @hs/engine fortunes:check` lists amounts that need more fortunes.
+
+### Placeholders (labeled in the config files)
+- **All ticket payouts**, the side-bet payouts and the starting balance (0), until photos of the real tickets.
+- **Track geometry** (18 spaces, start on 3, stars 7/11/14/16, folds at 3/6/9, final stretch from 14).
+- **Starter cards** (all "Move 2").
+- **Mascot display names** (Waffles, Comet, Pickles, Duchess; internal ids are the originals).
+- **Fortunes:** 3 written per amount for $0–30, 2 for $31–60, 1 for $61–100, 4 for 100+. Missing amounts show a labeled `[PLACEHOLDER]`.
+
+### Rule interpretations to check against the physical game
+1. **Lanes:** Waffles/gobbler 1, Comet/hurley 2, Pickles/dangle 3, Duchess/mum 4, so each mascot's first swerve points toward the middle. This gives 23–28% win rates and ~32 flips per race, matching the Phase 0 baseline.
+2. **"2+ at the finish line at once"** = two racing mascots waiting on the last space before the finish (green cards stop them there).
+3. **Reshuffle** puts all 18 race cards back in, including burned ones.
+4. **Fallen mascots** crawl 1 in the card's direction and can still swerve; a Star makes them crawl 1 toward the star.
+5. **Swerving into an occupied space** knocks the mascot already there down (same as moving into it).
+6. **Star while turned around** goes to the nearest star in the direction it's facing.
+7. **Green cards** never cause collisions and stop mascots on the last space before the finish.
+8. **Draft:** only the top ticket of each mascot's stack can be taken; you may take two tickets on the same mascot.
+9. **Race 3 doubling** is required (defaults to your first ticket if you don't choose).
+10. **Live bets:** "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
+11. **Side bets:** race 1 draws 6 of the 12 questions; each later race swaps one out for a new one.
+12. **In the suit:** 4 random players each race.
+13. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
+
+---
+
+## Development
+
+```bash
+pnpm dev                        # server :3000 + Vite :5173 with hot reload (QR points at :5173)
+HS_TIMING=quick pnpm start      # every timer 4× faster, for testing a whole game quickly
+pnpm test                       # engine (32) + server (23) tests, incl. a full 3-race game over sockets
+pnpm typecheck
+```
+
+```
+packages/
+  engine/    Rules, race simulation, side bets, odds, game flow, fortunes (pure TypeScript, tested)
+  protocol/  Wire types shared by server, TV and phones; avatar params
+  tokens/    Design tokens (DTCG) → CSS variables
+  ui/        React components: atoms (Button, Avatar, Caricature…), RaceCard, TicketCard, RaceTrack, Leaderboard, EmoteBurst
+apps/
+  server/    Express + Socket.IO. rooms.ts (lobby), session.ts (timers, bots, views), handlers.ts (events)
+  web/       Vite + React: /host (TV), /play/:code (phones), /gallery (components), demo/ (in-browser version)
+```
+
+**Hidden information:** phones only receive their own hand, tickets and bets; Safe/Risky choices stay private until the race starts. The TV never receives anyone's hand, and nobody receives the deck order. Every shuffle seed is logged in the race result so a race can be replayed exactly, and the post-fold seed is drawn only after live betting closes.
+
+**Avatars:** the selfie is read on the phone (skin and hair colors) from a tiny canvas, then discarded. Only the cartoon's settings are sent. On home Wi‑Fi a web page can't open the camera directly (browsers require HTTPS for that), so the selfie goes through the phone's photo picker, which can open the camera.
+
+**Design:** night race tote board. Deep navy, the room code as split-flap scoreboard tiles, 8 jersey colors for seats. Bricolage Grotesque (display) + Atkinson Hyperlegible (body, for readability). Fonts are bundled, so it works without internet.
+
+**Not built yet / ideas:** face-shape matching from landmarks (MediaPipe) for closer caricatures, PixiJS race renderer, season stats across game nights, custom mascot art, Storybook (the `/gallery` page stands in), name filtering (the host can remove a player).
