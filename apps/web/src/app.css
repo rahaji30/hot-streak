@@ -393,3 +393,5 @@
 .swings { margin-top: 2px; gap: 2px; }
 .swings li .hs-avatar { width: 24px !important; height: 24px !important; }
 .fold__markets { grid-template-columns: minmax(0, 1fr); font-size: var(--hs-type-tv-body); gap: 10px; }
+
+.tv__status .skipnow { font-size: var(--hs-type-tv-label); min-height: 48px; }

@@ -28,13 +28,16 @@ export interface Timing {
   awayPickMs: number;
 }
 
+/** Every timed step gets 2 minutes; the host can skip any of them from the TV ("Start now"). */
+export const STEP_MS = 120_000;
+
 export const DEFAULT_TIMING: Timing = {
-  previewMs: 45_000,
-  pickMs: 30_000,
-  submitMs: 60_000,
-  liveMs: 30_000,
-  payoutMs: 60_000,
-  revealMs: 60_000,
+  previewMs: STEP_MS,
+  pickMs: STEP_MS,
+  submitMs: STEP_MS,
+  liveMs: STEP_MS,
+  payoutMs: STEP_MS,
+  revealMs: STEP_MS,
   flipMs: 2_300,
   dramaMs: 1_400,
   raceStartMs: 3_500,

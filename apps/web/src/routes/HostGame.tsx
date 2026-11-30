@@ -10,6 +10,16 @@ import { Wordmark } from './Host';
 
 type Act = (event: 'host:continue' | 'host:playAgain' | 'host:backToLobby') => void;
 
+/** "Start now" button next to the timer: skips the wait for the current step. */
+const SKIP_LABEL: Partial<Record<string, string>> = {
+  PREVIEW: 'Start now',
+  DRAFT: 'Pick for them now',
+  BETS: 'Start race now',
+  FOLD_INTERMISSION: 'Close betting now',
+  PAYOUT: 'Next now',
+  CARD_REVEAL: 'Next now',
+};
+
 export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; game: PublicGame | null; socket: HsSocket; emotes: EmoteMessage[] }) {
   const players = usePlayers(room);
   const act: Act = (e) => socket.emit(e);
@@ -53,7 +63,12 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
       <Wordmark />
       <div className="tv__status">
         {game && phase !== 'FINAL_RESULTS' && <Badge tone="neutral">Race {game.raceNo} of {game.races}</Badge>}
-        {secs !== null && <TimerRing seconds={secs} total={Math.max(secs, 30)} size={56} />}
+        {secs !== null && <TimerRing seconds={secs} total={Math.max(secs, 120)} size={56} />}
+        {secs !== null && game && !game.paused && SKIP_LABEL[phase] && (
+          <Button size="sm" className="skipnow" onClick={() => act('host:continue')}>
+            {SKIP_LABEL[phase]}
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={() => setSoundState(setSound(!sound))} aria-pressed={sound}>
           {sound ? 'Sound on' : 'Sound off'}
         </Button>

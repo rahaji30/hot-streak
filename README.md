@@ -60,7 +60,9 @@ Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a
 | Who put in what | Everyone's secret card, the biggest swing, and whose bets each card helped or hurt | Your card, who it helped or cost, and whose card hit you hardest |
 | Final | Champion, leaderboard, fortunes | Your rank and fortune |
 
-**Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Sound starts off (browsers require a click); turn it on from the top bar.
+**Timers:** every step that waits on players (picking your card, each draft pick, Safe or Risky, live bets, payouts, the reveal) gets **2 minutes**. A **Start now** button sits right next to the timer on the TV to skip the wait (in the draft it says "Pick for them now" and picks for whoever's up). Steps also move on by themselves as soon as everyone's done. Players who've dropped off get their draft pick made after a few seconds.
+
+**Host controls (TV):** every timed step also has a button at the bottom to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Sound starts off (browsers require a click); turn it on from the top bar.
 
 The **Host controls** button (top right, any time during a game) opens an admin panel:
 - **Pause / Resume** the whole game (also in the top bar). Timers and the race stop, and phones show "Paused by the host". Resuming restarts the current step's timer.
@@ -118,7 +120,7 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 
 ```bash
 pnpm dev                        # server :3000 + Vite :5173 with hot reload (QR points at :5173)
-HS_TIMING=quick pnpm start      # every timer 4× faster, for testing a whole game quickly
+HS_TIMING=quick pnpm start      # every timer 4× faster (2 min → 30 s), for testing a whole game quickly
 pnpm test                       # engine (36) + server (24) tests, incl. a full 3-race game over sockets
 pnpm typecheck
 ```

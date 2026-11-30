@@ -21,7 +21,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
     if (mineFlipped) navigator.vibrate?.([80, 60, 80]);
   }, [mineFlipped, flipNow]);
 
-  const timer = secs !== null ? <TimerRing seconds={secs} total={Math.max(secs, 30)} size={52} /> : null;
+  const timer = secs !== null ? <TimerRing seconds={secs} total={Math.max(secs, 120)} size={52} /> : null;
   // Follow the game's own phase: room and game updates can arrive in either order.
   const phase = room.phase === 'AVATARS' || !game ? room.phase : game.phase;
   const inGame = !!game && !!me;

@@ -125,6 +125,7 @@ body {
 .hs-timer__fill { fill: none; stroke: var(--hs-bet-live); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .hs-timer__num { font-family: var(--hs-type-family-display); font-weight: 800; font-size: 1.4em; font-variant-numeric: tabular-nums; }
 .hs-timer.is-urgent .hs-timer__num { color: var(--hs-bet-live); }
+.hs-timer__num.is-long { font-size: 1em; }
 
 /* ---------- Safe / Risky toggle ---------- */
 .hs-toggle { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border-radius: var(--hs-radius-control); background: var(--hs-surface-sunken); }
