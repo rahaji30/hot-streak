@@ -31,13 +31,22 @@ pnpm start
 
 If phones can't load the page, the laptop's firewall is probably blocking port 3000: allow it when your computer asks, or in its firewall settings. You can also force the QR address: `PUBLIC_URL=http://192.168.1.20:3000 pnpm start`.
 
-## Host it online (no laptop setup; works from any phone)
+## Host it online
 
+The game has two parts: the **website** (TV and phone screens) and the **game server** (keeps everyone connected live). The game server needs a host that keeps a process running with live connections, so it **can't run on Vercel** (Vercel only runs short-lived functions). Two ways to do it:
+
+### Option A: everything on Render (simplest)
 The repo includes `render.yaml` for [Render](https://render.com)'s free tier:
 1. Sign in to Render with GitHub → **New → Blueprint** → pick `rahaji30/hot-streak` → **Apply**.
 2. Open `https://<your-service>.onrender.com/host` on the TV. The QR code points phones at that address.
 
-Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a minute. Games live in memory and reset when it restarts.
+### Option B: website on Vercel, game server on Render
+1. Do Option A first, and copy your Render address (e.g. `https://hot-streak.onrender.com`).
+2. In Vercel: **Add New → Project** → import `rahaji30/hot-streak`. Leave **Root Directory** as the repo root (`apps/web` also works). The included `vercel.json` sets the build.
+3. Under **Environment Variables** add `VITE_SERVER_URL` = your Render address (no trailing slash).
+4. Deploy, then open `https://<your-vercel-site>/host` on the TV. The QR code points phones at the Vercel site, and everything talks to the Render game server.
+
+Free Render tier: the server sleeps after ~15 minutes idle, so the first visit can take a minute to wake it. Games live in memory and reset when it restarts.
 
 ## Try it in Claude
 

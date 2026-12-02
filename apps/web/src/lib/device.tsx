@@ -2,7 +2,7 @@
 // storage and its address bar. Real devices use the defaults; the in-browser
 // demo gives each simulated TV/phone its own.
 import { createContext, useContext, type ReactNode } from 'react';
-import { createSocket, store as realStore, type HsSocket } from './socket';
+import { createSocket, SERVER_URL, store as realStore, type HsSocket } from './socket';
 import { navigate as realNavigate } from './router';
 
 export interface DeviceStore {
@@ -36,7 +36,7 @@ export const realDevice: Device = {
   store: realStore,
   navigate: (to) => realNavigate(to),
   checkRoom: async (code) => {
-    const res = await fetch(`/api/room/${code}`).catch(() => null);
+    const res = await fetch(`${SERVER_URL}/api/room/${code}`).catch(() => null);
     return !!res && res.ok;
   },
   joinUrl: joinUrlFromLocation,
