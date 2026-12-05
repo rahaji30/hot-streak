@@ -7,7 +7,8 @@ services:
     runtime: node
     plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    # Start without needing pnpm at runtime (only the build installs it).
+    startCommand: cd apps/server && NODE_ENV=production npx tsx src/index.ts
     healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION

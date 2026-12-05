@@ -2,7 +2,7 @@
 
 A digital, family-game-night version of the Hot Streak racing game. One screen (TV or laptop) shows the race; everyone plays on their phone by scanning a QR code. No app, no accounts, virtual points only.
 
-**What's in it:** QR lobby → selfie caricatures and team jerseys → 3 races, each with a scouting report, snake draft, Safe/Risky bets, a secret card, an animated race with commentary and sound, live bets when the track folds, payouts, the "who put in what" reveal → final results with fortunes → play again. Computer players fill in when you're short on people.
+**What's in it:** QR lobby → selfie caricatures and team jerseys → 4 random animals race each game → 3 races, each with a scouting report where you slip in a secret card, a snake draft, Safe/Risky bets, an animated race with commentary and sound, live bets when the track folds, payouts, the "who put in what" reveal (with whose bets each card helped or hurt) → final results with fortunes → play again. Computer players fill in when you're short on people.
 
 ---
 
@@ -31,13 +31,22 @@ pnpm start
 
 If phones can't load the page, the laptop's firewall is probably blocking port 3000: allow it when your computer asks, or in its firewall settings. You can also force the QR address: `PUBLIC_URL=http://192.168.1.20:3000 pnpm start`.
 
-## Host it online (no laptop setup; works from any phone)
+## Host it online
 
+The game has two parts: the **website** (TV and phone screens) and the **game server** (keeps everyone connected live). The game server needs a host that keeps a process running with live connections, so it **can't run on Vercel** (Vercel only runs short-lived functions). Two ways to do it:
+
+### Option A: everything on Render (simplest)
 The repo includes `render.yaml` for [Render](https://render.com)'s free tier:
 1. Sign in to Render with GitHub → **New → Blueprint** → pick `rahaji30/hot-streak` → **Apply**.
 2. Open `https://<your-service>.onrender.com/host` on the TV. The QR code points phones at that address.
 
-Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a minute. Games live in memory and reset when it restarts.
+### Option B: website on Vercel, game server on Render
+1. Do Option A first, and copy your Render address (e.g. `https://hot-streak.onrender.com`).
+2. In Vercel: **Add New → Project** → import `rahaji30/hot-streak`. Leave **Root Directory** as the repo root (`apps/web` also works). The included `vercel.json` sets the build.
+3. Under **Environment Variables** add `VITE_SERVER_URL` = your Render address (no trailing slash).
+4. Deploy, then open `https://<your-vercel-site>/host` on the TV. The QR code points phones at the Vercel site, and everything talks to the Render game server.
+
+Free Render tier: the server sleeps after ~15 minutes idle, so the first visit can take a minute to wake it. Games live in memory and reset when it restarts.
 
 ## Try it in Claude
 
@@ -50,17 +59,27 @@ Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a
 | Step | TV | Phones |
 |---|---|---|
 | Lobby | QR code, room code, who's in | Type a name |
-| Make your racer | Everyone's caricature appears | Selfie (optional) → tweak face → jersey |
-| Scouting report | Face-up race cards per mascot, win %, side bets | Your 3 secret cards |
-| Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away) |
-| Set your bets | Who's locked in | Safe/Risky per ticket, double one (race 3), pick your secret card |
-| Race | Animated track, card flips, commentary, sound | Your tickets live; buzz when your card is in play; emotes |
-| Track folds | Live bet prices + countdown | Live bets (up to 25% of your points) |
+| Make your racer | Everyone's caricature appears | Selfie (optional), then swipe through one feature at a time with your character always in view |
+| Scouting report | This race's animals, face-up cards, win %, the 2 side bets, who's put a card in | Pick 1 of your 3 cards to slip into the deck (before any betting) |
+| Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away); your card stays on screen |
+| Safe or Risky? | Who's locked in | Safe/Risky per ticket, double one (race 3); your card stays on screen |
+| Race | Animated track, card flips, commentary, sound | Your tickets live; your card lights up and buzzes when it's in play; emotes |
+| Track folds | 3 live bet questions + countdown | Live bets (up to 25% of your points) |
 | Payout | Results, side bets, everyone's winnings, replay | Your line-by-line payout |
-| Who put in what | Everyone's secret card and what it did | Your card |
+| Who put in what | Everyone's secret card, the biggest swing, and whose bets each card helped or hurt | Your card, who it helped or cost, and whose card hit you hardest |
 | Final | Champion, leaderboard, fortunes | Your rank and fortune |
 
-**Host controls (TV):** every timed step has a button to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Lock room, remove a player, add computer players, play again, back to lobby. Sound starts off (browsers require a click); turn it on from the top bar.
+**Timers:** every step that waits on players (picking your card, each draft pick, Safe or Risky, live bets, payouts, the reveal) gets **2 minutes**. A **Start now** button sits right next to the timer on the TV to skip the wait (in the draft it says "Pick for them now" and picks for whoever's up). Steps also move on by themselves as soon as everyone's done. Players who've dropped off get their draft pick made after a few seconds.
+
+**Host controls (TV):** every timed step also has a button at the bottom to move on now (start the draft, pick for a slow player, start the race, close betting, next race). Race speed: Normal or Fast. Sound starts off (browsers require a click); turn it on from the top bar.
+
+The **Host controls** button (top right, any time during a game) opens an admin panel:
+- **Pause / Resume** the whole game (also in the top bar). Timers and the race stop, and phones show "Paused by the host". Resuming restarts the current step's timer.
+- **Skip to next step**, **Restart game** (same players and avatars, points back to 0, race 1), **End game now** (straight to final results with current points), **Back to lobby**.
+- **Players:** give or take points (−5, −1, +1, +5) and **Remove** anyone. A removed player leaves right away, can't rejoin that room, and the game carries on without them; if everyone else was waiting on them, it moves on.
+- **Add computer player** while people are making avatars.
+
+In the lobby: lock the room, remove a player (✕ on their tile), add computer players, start a new room.
 
 **Refreshes are safe:** a phone or the TV can refresh, lock or drop Wi‑Fi mid-game and comes back to the same seat. A player who's away gets their draft pick and bets made for them, so the game never stalls.
 
@@ -71,10 +90,11 @@ Free tier: the site sleeps after ~15 minutes idle, so the first visit can take a
 | File | What it controls |
 |---|---|
 | `packages/engine/config/track.json` | Track length, start space, stars, fold lines, final stretch |
-| `packages/engine/config/mascots.json` | Mascot names, lanes, swerve direction, colors |
+| `packages/engine/config/mascots.json` | Lanes, swerve direction, colors |
+| `packages/engine/config/animals.json` | The animals that can race (4 picked at random each game) |
 | `packages/engine/config/deck.json` | Racing cards, starter cards, deck size, hand size, burn count |
-| `packages/engine/config/tickets.json` | Every payout value, starting balance, side bets per race, number of races |
-| `packages/engine/config/live.json` | Live-bet window, pricing, locks, stake cap |
+| `packages/engine/config/tickets.json` | Every payout value, starting balance, side bets per race (2), number of races |
+| `packages/engine/config/live.json` | Live-bet window, pricing, locks, stake cap, questions shown per fold (3) |
 | `packages/engine/content/fortunes.json` | Final fortunes, one pool per exact amount |
 | `packages/tokens/src/tokens.json` | Design tokens: colors, type, spacing, motion |
 
@@ -82,9 +102,9 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 
 ### Placeholders (labeled in the config files)
 - **All ticket payouts**, the side-bet payouts and the starting balance (0), until photos of the real tickets.
-- **Track geometry** (18 spaces, start on 3, stars 7/11/14/16, folds at 3/6/9, final stretch from 14).
+- **Track geometry** (18 spaces, start on 3, 3 stars on 6/11/16, folds at 3/6/9, final stretch from 14).
 - **Starter cards** (all "Move 2").
-- **Mascot display names** (Waffles, Comet, Pickles, Duchess; internal ids are the originals).
+- **Racers:** 4 random animals per game (internal lane ids are the original mascots; rules belong to the lane).
 - **Fortunes:** 3 written per amount for $0–30, 2 for $31–60, 1 for $61–100, 4 for 100+. Missing amounts show a labeled `[PLACEHOLDER]`.
 
 ### Rule interpretations to check against the physical game
@@ -97,10 +117,11 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 7. **Green cards** never cause collisions and stop mascots on the last space before the finish.
 8. **Draft:** only the top ticket of each mascot's stack can be taken; you may take two tickets on the same mascot.
 9. **Race 3 doubling** is required (defaults to your first ticket if you don't choose).
-10. **Live bets:** "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
-11. **Side bets:** race 1 draws 6 of the 12 questions; each later race swaps one out for a new one.
-12. **In the suit:** 4 random players each race.
-13. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
+10. **Live bets:** only the 3 most suspenseful questions are shown (closest to 50/50, one of each kind first). "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
+11. **Side bets:** 2 fresh random questions each race. With 8 players there are only 14 tickets, so the last 2 picks of the draft are skipped.
+12. **Secret card first:** you choose it during the scouting report, before the draft. Anyone who doesn't choose in time gets a random card from their hand.
+13. **"Who affected whose bets":** each secret card's effect is measured by replaying the exact same race (same deck order and shuffle seeds) with that card doing nothing, then comparing everyone's ticket winnings (live bets not included). When a card changed no payouts, the reveal shows whose mascot bets it pushed forward or set back.
+14. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
 
 ---
 
@@ -108,8 +129,8 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 
 ```bash
 pnpm dev                        # server :3000 + Vite :5173 with hot reload (QR points at :5173)
-HS_TIMING=quick pnpm start      # every timer 4× faster, for testing a whole game quickly
-pnpm test                       # engine (32) + server (23) tests, incl. a full 3-race game over sockets
+HS_TIMING=quick pnpm start      # every timer 4× faster (2 min → 30 s), for testing a whole game quickly
+pnpm test                       # engine (36) + server (24) tests, incl. a full 3-race game over sockets
 pnpm typecheck
 ```
 

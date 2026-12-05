@@ -162,10 +162,10 @@ export function RaceTrack({ mascots, defs, track, backEdge, suited, players, hig
             <span className="hs-mascot__body">
               <span className="hs-mascot__ears" />
               <span className="hs-mascot__face">
-                {p?.avatar ? <Caricature a={p.avatar} crop="head" /> : <span className="hs-mascot__eyes" />}
+                {def.emoji ? <span className="hs-mascot__emoji">{def.emoji}</span> : p?.avatar ? <Caricature a={p.avatar} crop="head" /> : <span className="hs-mascot__eyes" />}
               </span>
             </span>
-            {!compact && <span className="hs-mascot__name">{def.name}{p ? <small> {p.name}</small> : null}</span>}
+            {!compact && <span className="hs-mascot__name">{def.name}</span>}
             {m.status === 'finished' && <span className="hs-mascot__place">{ordinal(m.place!)}</span>}
             {m.status === 'dq' && <span className="hs-mascot__dq">DQ</span>}
             {m.facing === -1 && m.status === 'racing' && <span className="hs-mascot__turn" aria-hidden="true">↩</span>}

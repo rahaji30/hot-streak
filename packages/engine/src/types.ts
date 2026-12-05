@@ -7,6 +7,8 @@ export interface MascotDef {
   lane: number;
   swerve: 'left' | 'right';
   color: string;
+  /** Set per game: the random animal racing in this lane. */
+  emoji?: string;
 }
 
 export interface TrackConfig {

@@ -1,0 +1,29 @@
+{
+  "$comment": "Each game picks 4 different animals at random to race. Add, remove or rename freely. Racing rules (lanes, swerves) belong to the lane, not the animal.",
+  "animals": [
+    { "name": "Fox", "emoji": "🦊" },
+    { "name": "Penguin", "emoji": "🐧" },
+    { "name": "Frog", "emoji": "🐸" },
+    { "name": "Tiger", "emoji": "🐯" },
+    { "name": "Panda", "emoji": "🐼" },
+    { "name": "Koala", "emoji": "🐨" },
+    { "name": "Lion", "emoji": "🦁" },
+    { "name": "Pig", "emoji": "🐷" },
+    { "name": "Cow", "emoji": "🐮" },
+    { "name": "Bunny", "emoji": "🐰" },
+    { "name": "Monkey", "emoji": "🐵" },
+    { "name": "Owl", "emoji": "🦉" },
+    { "name": "Turtle", "emoji": "🐢" },
+    { "name": "Llama", "emoji": "🦙" },
+    { "name": "Unicorn", "emoji": "🦄" },
+    { "name": "Octopus", "emoji": "🐙" },
+    { "name": "Chicken", "emoji": "🐔" },
+    { "name": "Hippo", "emoji": "🦛" },
+    { "name": "Sloth", "emoji": "🦥" },
+    { "name": "Raccoon", "emoji": "🦝" },
+    { "name": "Hedgehog", "emoji": "🦔" },
+    { "name": "Flamingo", "emoji": "🦩" },
+    { "name": "Dog", "emoji": "🐶" },
+    { "name": "Cat", "emoji": "🐱" }
+  ]
+}

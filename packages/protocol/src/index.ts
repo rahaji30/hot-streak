@@ -21,7 +21,7 @@ export type GamePhase =
   | 'AVATARS'
   | 'PREVIEW'
   | 'DRAFT'
-  | 'CARD_SUBMIT'
+  | 'BETS'
   | 'RACE'
   | 'FOLD_INTERMISSION'
   | 'PAYOUT'
@@ -132,18 +132,22 @@ export interface PublicGame {
   deadline: number | null;
   serverNow: number;
   speed: Speed;
+  /** Host paused the game: timers and the race stop until resumed. */
+  paused: boolean;
   mascots: MascotDef[];
   track: TrackConfig;
   balances: Record<string, number>;
   /** Player ids in game seat order (players who joined after the game started are not in it). */
   playerIds: string[];
-  suited: Record<MascotId, string | null>;
   faceUp: CardView[];
   secretCount: number;
   odds: { win: Record<MascotId, number>; top2: Record<MascotId, number>; sideBets: Record<string, number> } | null;
   tickets: TicketView[];
   draft: { order: string[]; index: number; current: string | null };
-  submitted: string[];
+  /** Players who have put their secret card in (scouting step). */
+  cardsIn: string[];
+  /** Players who have locked in Safe/Risky (bets step). */
+  betsIn: string[];
   race: null | {
     flip: number;
     deckLeft: number;
@@ -164,8 +168,9 @@ export interface PrivateGame {
   playerId: string;
   hand: CardView[];
   tickets: { ticketId: string; risk: Risk; doubled: boolean }[];
-  submitted: boolean;
-  secretCardId: string | null;
+  /** The card you put into this race's deck (chosen before betting), if any. */
+  secretCard: CardView | null;
+  betsIn: boolean;
   /** Flip numbers at which your secret card was flipped this race. */
   cardFlips: number[];
   liveBets: LiveBet[];
@@ -214,6 +219,13 @@ export interface ClientToServerEvents {
   'host:playAgain': (ack?: AckFn) => void;
   'host:addBot': (ack?: AckFn) => void;
   'host:speed': (speed: Speed, ack?: AckFn) => void;
+  'host:pause': (paused: boolean, ack?: AckFn) => void;
+  /** Start a brand-new game with everyone currently in the room (balances reset). */
+  'host:restart': (ack?: AckFn) => void;
+  /** Jump straight to final results with current points. */
+  'host:endGame': (ack?: AckFn) => void;
+  /** Give or take points from one player. */
+  'host:adjust': (req: { playerId: string; delta: number }, ack?: AckFn) => void;
   'host:close': (ack?: AckFn) => void;
 
   'player:join': (req: { code: string; name: string; token?: string }, ack: AckFn<PlayerJoinResult>) => void;
@@ -222,7 +234,10 @@ export interface ClientToServerEvents {
   'avatar:set': (avatar: AvatarParams, ack?: AckFn) => void;
   emote: (kind: EmoteKind) => void;
   'game:pick': (ticketId: string, ack?: AckFn) => void;
-  'game:submit': (bets: SubmitBets, ack?: AckFn) => void;
+  /** Scouting step: put one card from your hand into the race deck. */
+  'game:card': (cardId: string, ack?: AckFn) => void;
+  /** After the draft: Safe/Risky per ticket (+ which one to double in the final race). */
+  'game:bets': (bets: SubmitBets, ack?: AckFn) => void;
   'game:live': (bet: { marketId: string; side: 'yes' | 'no'; stake: number }, ack?: AckFn) => void;
   'game:liveDone': (ack?: AckFn) => void;
 }

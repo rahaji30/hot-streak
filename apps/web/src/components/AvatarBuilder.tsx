@@ -1,10 +1,11 @@
-// Phone avatar builder: selfie (optional) → tweak face → pick a jersey.
-import { useRef, useState, type ReactNode } from 'react';
+// Phone avatar builder: the character stays in view at the top; one feature per step
+// underneath, swipe left/right (or Back/Next) between steps.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ACCESSORIES, BROWS, EYES, FACE_SHAPES, FACIAL_HAIR, GLASSES, HAIR_STYLES, MOUTHS, NOSES,
   randomAvatar, type AvatarParams,
 } from '@hs/protocol';
-import { Button, Caricature, Chip, Heading, Text } from '@hs/ui';
+import { Button, Caricature, Chip } from '@hs/ui';
 import { sampleSelfie } from '../lib/selfie';
 import { LEAGUES, TEAMS } from '../lib/teams';
 
@@ -19,22 +20,32 @@ const LABELS: Record<string, string> = {
 };
 const label = (v: string) => LABELS[v] ?? v;
 
-function Row({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="builder__row">
-      <span className="builder__label">{title}</span>
-      <div className="builder__opts">{children}</div>
-    </div>
-  );
-}
-
 export function AvatarBuilder({ name, initial, onSave, saving }: { name: string; initial?: AvatarParams | null; onSave: (a: AvatarParams) => void; saving?: boolean }) {
   const [a, setA] = useState<AvatarParams>(() => initial ?? { ...randomAvatar(Math.random, name), exaggerate: 0.45 });
-  const [step, setStep] = useState<'photo' | 'face' | 'jersey'>(initial ? 'face' : 'photo');
   const [note, setNote] = useState<string | null>(null);
   const [league, setLeague] = useState<(typeof LEAGUES)[number]>(initial?.jersey.league && initial.jersey.league !== 'NONE' ? initial.jersey.league : 'NFL');
   const fileRef = useRef<HTMLInputElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(initial ? 1 : 0);
   const set = <K extends keyof AvatarParams>(k: K, v: AvatarParams[K]) => setA((x) => ({ ...x, [k]: v }));
+
+  const chips = <T extends string>(list: readonly T[], value: T, key: keyof AvatarParams) => (
+    <div className="step__opts">
+      {list.map((v) => (
+        <Chip key={v} selected={value === v} onClick={() => set(key, v as never)}>
+          {label(v)}
+        </Chip>
+      ))}
+    </div>
+  );
+  const swatches = (list: string[], value: string, key: 'skin' | 'hair') => (
+    <div className="step__opts step__opts--swatches">
+      {list.map((c) => <button key={c} className={`swatch${value === c ? ' is-on' : ''}`} style={{ background: c }} onClick={() => set(key, c)} aria-label={`${key} ${c}`} aria-pressed={value === c} />)}
+      <label className="swatch swatch--custom" style={{ background: value }} aria-label={`Custom ${key} color`}>
+        <input type="color" value={value} onChange={(e) => set(key, e.target.value)} />
+      </label>
+    </div>
+  );
 
   const onPhoto = async (file?: File | null) => {
     if (!file) return;
@@ -44,115 +55,168 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
       setA((x) => ({ ...x, skin, hair, hairStyle: bald ? 'bald' : x.hairStyle === 'bald' ? 'short' : x.hairStyle }));
       setNote('Got your colors. The photo is already deleted; only the cartoon is kept.');
     } catch {
-      setNote("Couldn't read that photo. Pick your colors below instead.");
+      setNote("Couldn't read that photo. Pick your colors in the next steps.");
     }
     if (fileRef.current) fileRef.current.value = '';
-    setStep('face');
+    go(1);
   };
 
-  const chips = <T extends string>(list: readonly T[], value: T, key: keyof AvatarParams) =>
-    list.map((v) => (
-      <Chip key={v} selected={value === v} onClick={() => set(key, v as never)}>
-        {label(v)}
-      </Chip>
-    ));
-
-  return (
-    <div className="builder">
-      <div className="builder__preview">
-        <div className="builder__portrait">
-          <Caricature a={a} title={`${name}'s avatar`} />
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => setA((x) => ({ ...randomAvatar(), jersey: x.jersey, skin: x.skin }))}>
-          Surprise me
-        </Button>
-      </div>
-
-      {note && <p className="builder__note" role="status">{note}</p>}
-
-      {step === 'photo' && (
-        <div className="stack">
-          <Heading level={2} size="title">Make your racer</Heading>
-          <Text tone="secondary">Take a selfie and we'll match your skin and hair colors. The photo never leaves your phone and is deleted right away.</Text>
+  const steps: { title: string; body: ReactNode }[] = [
+    {
+      title: 'Start with a selfie',
+      body: (
+        <div className="step__selfie">
+          <p>We'll match your skin and hair colors. The photo stays on your phone and is deleted right away.</p>
           <input ref={fileRef} type="file" accept="image/*" capture="user" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
           <Button block onClick={() => fileRef.current?.click()}>Take a selfie</Button>
-          <Button block variant="secondary" onClick={() => setStep('face')}>Skip, I'll build it myself</Button>
+          <Button block variant="secondary" onClick={() => go(1)}>Skip, I'll build it myself</Button>
         </div>
-      )}
-
-      {step === 'face' && (
-        <div className="stack">
-          <Row title="Skin">
-            {SKIN_SWATCHES.map((c) => <button key={c} className={`swatch${a.skin === c ? ' is-on' : ''}`} style={{ background: c }} onClick={() => set('skin', c)} aria-label={`Skin ${c}`} />)}
-            <label className="swatch swatch--custom" style={{ background: a.skin }} aria-label="Custom skin color">
-              <input type="color" value={a.skin} onChange={(e) => set('skin', e.target.value)} />
-            </label>
-          </Row>
-          <Row title="Hair color">
-            {HAIR_SWATCHES.map((c) => <button key={c} className={`swatch${a.hair === c ? ' is-on' : ''}`} style={{ background: c }} onClick={() => set('hair', c)} aria-label={`Hair ${c}`} />)}
-            <label className="swatch swatch--custom" style={{ background: a.hair }} aria-label="Custom hair color">
-              <input type="color" value={a.hair} onChange={(e) => set('hair', e.target.value)} />
-            </label>
-          </Row>
-          <Row title="Hair">{chips(HAIR_STYLES, a.hairStyle, 'hairStyle')}</Row>
-          <Row title="Face">{chips(FACE_SHAPES, a.faceShape, 'faceShape')}</Row>
-          <Row title="Eyes">{chips(EYES, a.eyes, 'eyes')}</Row>
-          <Row title="Brows">{chips(BROWS, a.brows, 'brows')}</Row>
-          <Row title="Nose">{chips(NOSES, a.nose, 'nose')}</Row>
-          <Row title="Mouth">{chips(MOUTHS, a.mouth, 'mouth')}</Row>
-          <Row title="Glasses">{chips(GLASSES, a.glasses, 'glasses')}</Row>
-          <Row title="Facial hair">{chips(FACIAL_HAIR, a.facialHair, 'facialHair')}</Row>
-          <Row title="Extras">{chips(ACCESSORIES, a.accessory, 'accessory')}</Row>
-          <label className="builder__row">
-            <span className="builder__label">Caricature level</span>
-            <input type="range" min={0} max={1} step={0.05} value={a.exaggerate} onChange={(e) => set('exaggerate', Number(e.target.value))} className="builder__range" />
-          </label>
-          <div className="row">
-            <Button variant="secondary" onClick={() => setStep('photo')}>Retake selfie</Button>
-            <Button onClick={() => setStep('jersey')}>Next: your jersey</Button>
+      ),
+    },
+    { title: 'Skin', body: swatches(SKIN_SWATCHES, a.skin, 'skin') },
+    { title: 'Hair color', body: swatches(HAIR_SWATCHES, a.hair, 'hair') },
+    { title: 'Hairstyle', body: chips(HAIR_STYLES, a.hairStyle, 'hairStyle') },
+    { title: 'Face shape', body: chips(FACE_SHAPES, a.faceShape, 'faceShape') },
+    { title: 'Eyes', body: chips(EYES, a.eyes, 'eyes') },
+    { title: 'Eyebrows', body: chips(BROWS, a.brows, 'brows') },
+    { title: 'Nose', body: chips(NOSES, a.nose, 'nose') },
+    { title: 'Mouth', body: chips(MOUTHS, a.mouth, 'mouth') },
+    { title: 'Glasses', body: chips(GLASSES, a.glasses, 'glasses') },
+    { title: 'Facial hair', body: chips(FACIAL_HAIR, a.facialHair, 'facialHair') },
+    { title: 'Extras', body: chips(ACCESSORIES, a.accessory, 'accessory') },
+    {
+      title: 'Caricature level',
+      body: (
+        <div className="step__range">
+          <input type="range" min={0} max={1} step={0.05} value={a.exaggerate} onChange={(e) => set('exaggerate', Number(e.target.value))} aria-label="Caricature level" />
+          <div className="step__rangelabels"><span>Subtle</span><span>Big head energy</span></div>
+        </div>
+      ),
+    },
+    {
+      title: 'Your jersey',
+      body: (
+        <div className="step__jersey">
+          <div className="seg" role="tablist" aria-label="League">
+            {LEAGUES.map((l) => (
+              <button key={l} role="tab" aria-selected={league === l} className={league === l ? 'is-on' : ''} onClick={() => setLeague(l)}>
+                {l}
+              </button>
+            ))}
+            <button
+              role="tab"
+              aria-selected={a.jersey.league === 'NONE'}
+              className={a.jersey.league === 'NONE' ? 'is-none' : ''}
+              onClick={() => set('jersey', { ...a.jersey, league: 'NONE', abbr: name.slice(0, 3).toUpperCase() })}
+            >
+              No team
+            </button>
           </div>
-        </div>
-      )}
-
-      {step === 'jersey' && (
-        <div className="stack">
-          <Row title="League">
-            {LEAGUES.map((l) => <Chip key={l} selected={league === l} onClick={() => setLeague(l)}>{l}</Chip>)}
-            <Chip selected={a.jersey.league === 'NONE'} onClick={() => set('jersey', { ...a.jersey, league: 'NONE', abbr: name.slice(0, 3).toUpperCase() })}>No team</Chip>
-          </Row>
-          <div className="teams" role="listbox" aria-label={`${league} teams`}>
+          <div className="teams teams--jersey" role="listbox" aria-label={`${league} teams`}>
             {TEAMS[league].map(([abbr, city, primary, secondary]) => {
               const on = a.jersey.league === league && a.jersey.abbr === abbr;
               return (
-                <button
-                  key={abbr}
-                  role="option"
-                  aria-selected={on}
-                  className={`team${on ? ' is-on' : ''}`}
-                  style={{ background: primary, color: secondary }}
-                  onClick={() => set('jersey', { ...a.jersey, league, abbr, primary, secondary })}
-                >
+                <button key={abbr} role="option" aria-selected={on} className={`team${on ? ' is-on' : ''}`} style={{ background: primary, color: secondary }} onClick={() => set('jersey', { ...a.jersey, league, abbr, primary, secondary })}>
                   <b>{abbr}</b>
                   <small>{city}</small>
                 </button>
               );
             })}
           </div>
-          <label className="builder__row">
-            <span className="builder__label">Number</span>
+          <div className="step__number">
+            <span className="step__numlabel">Number</span>
+            <Button variant="secondary" size="sm" onClick={() => set('jersey', { ...a.jersey, number: Math.max(0, a.jersey.number - 1) })} aria-label="Lower number">−</Button>
             <input
-              className="hs-input builder__number"
+              className="hs-input"
               inputMode="numeric"
               value={a.jersey.number || ''}
               placeholder="0–99"
+              aria-label="Jersey number"
               onChange={(e) => set('jersey', { ...a.jersey, number: Math.min(99, Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0)) })}
             />
-          </label>
-          <div className="row">
-            <Button variant="secondary" onClick={() => setStep('face')}>Back</Button>
-            <Button loading={saving} onClick={() => onSave(a)}>Save my racer</Button>
+            <Button variant="secondary" size="sm" onClick={() => set('jersey', { ...a.jersey, number: Math.min(99, a.jersey.number + 1) })} aria-label="Higher number">+</Button>
           </div>
         </div>
+      ),
+    },
+  ];
+  const last = steps.length - 1;
+
+  // While a Back/Next slide is animating, scroll events must not pull the step back.
+  const target = useRef<number | null>(null);
+  const targetTimer = useRef<ReturnType<typeof setTimeout>>();
+  const stepRef = useRef(step);
+  stepRef.current = step;
+
+  function go(i: number) {
+    const rail = railRef.current;
+    const n = Math.max(0, Math.min(last, i));
+    target.current = n;
+    clearTimeout(targetTimer.current);
+    targetTimer.current = setTimeout(() => (target.current = null), 900);
+    setStep(n);
+    rail?.scrollTo({ left: n * rail.clientWidth, behavior: 'smooth' });
+  }
+  const next = () => go((target.current ?? stepRef.current) + 1);
+  const back = () => go((target.current ?? stepRef.current) - 1);
+
+  // Keep the step index in sync when the user swipes.
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    if (initial) rail.scrollLeft = rail.clientWidth; // start on the first edit step
+    let t: ReturnType<typeof setTimeout>;
+    const onScroll = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const idx = Math.round(rail.scrollLeft / Math.max(1, rail.clientWidth));
+        if (target.current !== null) {
+          if (idx === target.current) target.current = null; // slide finished
+          return;
+        }
+        setStep(idx);
+      }, 80);
+    };
+    rail.addEventListener('scroll', onScroll, { passive: true });
+    return () => rail.removeEventListener('scroll', onScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className={`builder2${step === last ? ' is-jersey' : ''}`}>
+      <div className="builder2__stage">
+        <div className="builder2__portrait"><Caricature a={a} title={`${name}'s racer`} /></div>
+        <Button variant="ghost" size="sm" className="builder2__surprise" onClick={() => setA((x) => ({ ...randomAvatar(), jersey: x.jersey, skin: x.skin, hair: x.hair }))}>
+          Surprise me
+        </Button>
+      </div>
+      {note && <p className="builder2__note" role="status">{note}</p>}
+      <div className="builder2__head">
+        <b>{steps[step].title}</b>
+        <span>{step + 1} of {steps.length}</span>
+      </div>
+      <div className="builder2__dots" role="tablist" aria-label="Steps">
+        {steps.map((s, i) => (
+          <button key={s.title} role="tab" aria-selected={i === step} aria-label={s.title} className={i === step ? 'is-on' : i < step ? 'is-done' : ''} onClick={() => go(i)} />
+        ))}
+      </div>
+      <div className="builder2__rail" ref={railRef}>
+        {steps.map((s, i) => (
+          <section key={s.title} className="builder2__step" aria-label={s.title} aria-hidden={i !== step}>
+            {s.body}
+          </section>
+        ))}
+      </div>
+      <div className="builder2__nav">
+        <Button variant="secondary" disabled={step === 0} onClick={back}>Back</Button>
+        {step < last ? (
+          <Button onClick={next}>Next</Button>
+        ) : (
+          <Button loading={saving} onClick={() => onSave(a)}>Save my racer</Button>
+        )}
+      </div>
+      {step < last && step > 0 && (
+        <button className="builder2__done" onClick={() => onSave(a)}>I'm happy, save it</button>
       )}
     </div>
   );

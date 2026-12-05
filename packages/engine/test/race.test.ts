@@ -57,7 +57,7 @@ describe('movement', () => {
   it('star moves to the next star ahead, or does nothing if none', () => {
     const r = rig([card('gobbler', { star: true }), card('mum', { star: true })], (r) => (m(r, 'mum').pos = 17));
     r.flipNext();
-    expect(m(r, 'gobbler').pos).toBe(7);
+    expect(m(r, 'gobbler').pos).toBe(C.track.stars.find((s) => s > C.track.startSpace));
     r.flipNext();
     expect(m(r, 'mum').pos).toBe(17);
     expect(r.log.some((e) => e.type === 'NO_EFFECT' && e.why === 'no star ahead')).toBe(true);

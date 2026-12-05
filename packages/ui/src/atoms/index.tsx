@@ -133,7 +133,9 @@ export function TimerRing({ seconds, total, size = 64 }: { seconds: number; tota
         <circle cx={size / 2} cy={size / 2} r={r} className="hs-timer__track" />
         <circle cx={size / 2} cy={size / 2} r={r} className="hs-timer__fill" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} />
       </svg>
-      <span className="hs-timer__num">{Math.ceil(seconds)}</span>
+      <span className={cx('hs-timer__num', seconds >= 60 && 'is-long')}>
+        {seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(Math.ceil(seconds) % 60).padStart(2, '0')}` : Math.ceil(seconds)}
+      </span>
     </span>
   );
 }

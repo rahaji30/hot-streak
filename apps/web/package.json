@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
-    "build": "vite build",
+    "dev": "node ../../packages/tokens/build.mjs && vite --host",
+    "build": "node ../../packages/tokens/build.mjs && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc -p .",
     "test": "true",
-    "build:demo": "vite build --config vite.demo.config.ts"
+    "build:demo": "node ../../packages/tokens/build.mjs && vite build --config vite.demo.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.1.0",

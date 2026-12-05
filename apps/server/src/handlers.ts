@@ -170,6 +170,22 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, o
         return r.ok ? { ok: true } : bad(r.message);
       }, ack),
     );
+    const withSession = (fn: (s: GameSession) => { ok: true } | { ok: false; message: string }) => (room: Room) => {
+      const s = session(room);
+      if (!s) return bad('No game running.');
+      const r = fn(s);
+      return r.ok ? { ok: true as const } : bad(r.message);
+    };
+    socket.on('host:pause', (paused, ack) => hostAction(withSession((s) => s.setPaused(Boolean(paused))), ack));
+    socket.on('host:endGame', (ack) => hostAction(withSession((s) => s.endNow()), ack));
+    socket.on('host:adjust', (req, ack) => hostAction(withSession((s) => s.adjust(String(req?.playerId ?? ''), Number(req?.delta))), ack));
+    socket.on('host:restart', (ack) =>
+      hostAction((room) => {
+        if (!room.players.length) return bad('Nobody is in the room.');
+        const r = startGame(room);
+        return r.ok ? { ok: true } : bad(r.message);
+      }, ack),
+    );
     socket.on('host:speed', (speed, ack) =>
       hostAction((room) => {
         session(room)?.setSpeed(speed === 'fast' ? 'fast' : 'normal');
@@ -251,11 +267,12 @@ export function attachLobby(io: LobbyIo, rooms: RoomManager, joinBase: string, o
     );
 
     socket.on('game:pick', (ticketId, ack) => playerAction((room, pid) => session(room)?.pick(pid, String(ticketId)) ?? { ok: false, message: 'No game running.' }, ack));
-    socket.on('game:submit', (bets, ack) =>
+    socket.on('game:card', (cardId, ack) => playerAction((room, pid) => session(room)?.card(pid, String(cardId ?? '')) ?? { ok: false, message: 'No game running.' }, ack));
+    socket.on('game:bets', (bets, ack) =>
       playerAction((room, pid) => {
         if (!bets || typeof bets !== 'object') return { ok: false, message: 'Bad request.' };
         const risks = Object.fromEntries(Object.entries(bets.risks ?? {}).map(([k, v]) => [String(k), v === 'risky' ? ('risky' as const) : ('safe' as const)]));
-        return session(room)?.submit(pid, { risks, cardId: String(bets.cardId ?? ''), doubleTicketId: bets.doubleTicketId ? String(bets.doubleTicketId) : undefined }) ?? { ok: false, message: 'No game running.' };
+        return session(room)?.bets(pid, { risks, doubleTicketId: bets.doubleTicketId ? String(bets.doubleTicketId) : undefined }) ?? { ok: false, message: 'No game running.' };
       }, ack),
     );
     socket.on('game:live', (bet, ack) =>

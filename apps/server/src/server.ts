@@ -32,6 +32,11 @@ export interface RunningServer {
 export async function startServer(opts: StartOptions): Promise<RunningServer> {
   const rooms = new RoomManager({ ...DEFAULT_CONFIG, ...opts.config });
   const app = express();
+  // The website may be hosted on another domain (e.g. Vercel) and call this API.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
+  });
   app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
   app.get('/api/room/:code', (req, res) => {
     const room = rooms.get(req.params.code);
