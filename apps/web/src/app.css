@@ -159,7 +159,7 @@
 
 /* Race */
 .tvg--race { grid-template-rows: auto 1fr; position: relative; padding-top: 14px; }
-.race__below { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, .8fr); gap: clamp(14px, 1.8cqw, 36px); align-items: start; min-height: 0; }
+.race__below { display: grid; grid-template-columns: auto minmax(0, .8fr) minmax(0, 1.5fr); gap: clamp(14px, 1.8cqw, 36px); align-items: start; min-height: 0; }
 .race__card { display: grid; gap: 10px; justify-items: center; }
 .race__card .hs-card--lg { width: clamp(150px, 11cqw, 220px); height: clamp(205px, 15cqw, 300px); }
 .race__card .hs-card--lg .hs-card__what { font-size: clamp(28px, 2.3cqw, 44px); }
@@ -170,6 +170,18 @@
 .race__pos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: var(--hs-type-tv-label); }
 .race__pos li { --mascot: var(--hs-racer-lane-1); display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; padding: 8px 12px; border-radius: var(--hs-radius-control); background: var(--hs-surface-raised); }
 .race__pos li span:last-child { color: var(--hs-text-secondary); text-align: right; }
+.race__boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.2cqw, 24px); align-items: start; }
+.race__boards > div { display: grid; gap: 8px; min-width: 0; }
+.race__boardhead { font-weight: 700; color: var(--hs-text-muted); font-size: var(--hs-type-tv-label); }
+.race__emoji { font-size: 1.4em; line-height: 1; }
+.race__proj li { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.race__proj li > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race__rank { font-weight: 800; color: var(--hs-text-muted); min-width: 1ch; }
+.race__projpts { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.race__projpts b { font-size: 1.15em; color: var(--hs-text-primary); }
+.race__projpts small { font-weight: 700; }
+.race__projpts .is-win { color: var(--hs-status-win); }
+.race__projpts .is-loss { color: var(--hs-status-loss); }
 .race__dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mascot); display: inline-block; }
 .fold {
   position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px 32px;
@@ -414,3 +426,23 @@
 .builder2.is-jersey .builder2__rail { height: min(380px, 46dvh); }
 .builder2.is-jersey .builder2__stage { flex: 0 0 150px; min-height: 0; }
 .builder2.is-jersey .builder2__portrait { height: 140px; max-height: 140px; }
+
+/* Live bets you've placed, and your "if it ended now" spot */
+.mylive { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--hs-radius-control); background: var(--hs-surface-raised); box-shadow: inset 0 0 0 2px var(--hs-action-primary); }
+.mylive__head { font-weight: 800; }
+.mylive ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mylive li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; animation: hs-slot-in var(--hs-motion-reveal-duration) var(--hs-motion-reveal-easing); }
+.mylive__side { font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: var(--hs-radius-chip); background: var(--hs-surface-overlay); }
+.mylive__side.is-yes { color: var(--hs-status-win); }
+.mylive__side.is-no { color: var(--hs-status-loss); }
+.mylive__q { font-size: 14px; }
+.mylive__amt { display: grid; justify-items: end; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.mylive__amt b { color: var(--hs-status-win); }
+.mylive__amt small { color: var(--hs-text-muted); font-size: 12px; }
+.myproj { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--hs-radius-control); background: var(--hs-surface-raised); }
+.myproj > span:first-child { color: var(--hs-text-muted); }
+.myproj__pts { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.myproj .is-win { color: var(--hs-status-win); }
+.myproj .is-loss { color: var(--hs-status-loss); }
+.race__proj { gap: 5px; }
+.race__proj li { padding: 4px 10px; gap: 8px; }

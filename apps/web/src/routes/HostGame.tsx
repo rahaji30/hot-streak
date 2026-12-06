@@ -375,7 +375,16 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
             );
           })}
         </ol>
-        <Positions game={game} mascots={race.mascots} />
+        <div className="race__boards">
+          <div>
+            <span className="race__boardhead">Race positions</span>
+            <Positions game={game} mascots={race.mascots} />
+          </div>
+          <div>
+            <span className="race__boardhead">If it ended now</span>
+            <Projection game={game} players={players} />
+          </div>
+        </div>
       </div>
       {live && (
         <div className="fold" role="dialog" aria-label="Live betting">
@@ -409,6 +418,29 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
   );
 }
 
+/** The player leaderboard if the mascots finished in their current order. */
+function Projection({ game, players }: { game: PublicGame; players: Players }) {
+  const rows = game.race?.projection ?? [];
+  return (
+    <ol className="race__pos race__proj">
+      {rows.map((r, i) => {
+        const p = players[r.playerId];
+        return (
+          <li key={r.playerId}>
+            <span className="race__rank">{i + 1}</span>
+            <Avatar name={p?.name ?? '?'} seat={p?.seat} size={28} avatar={p?.avatar} />
+            <b>{p?.name ?? '?'}</b>
+            <span className="race__projpts">
+              <b>{r.projected}</b>
+              <small className={r.delta > 0 ? 'is-win' : r.delta < 0 ? 'is-loss' : ''}>{r.delta > 0 ? `+${r.delta}` : r.delta < 0 ? `−${-r.delta}` : '±0'}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Positions({ game, mascots }: { game: PublicGame; mascots: MascotState[] }) {
   const order = mascots.slice().sort((a, b) => {
     const rank = (m: MascotState) => (m.status === 'finished' ? 1000 - m.place! : m.status === 'dq' ? -1000 + (4 - m.place!) : m.pos);
@@ -418,7 +450,7 @@ function Positions({ game, mascots }: { game: PublicGame; mascots: MascotState[]
     <ol className="race__pos">
       {order.map((m) => (
         <li key={m.id} style={{ ['--mascot' as string]: mascotColor(game.mascots, m.id) } as CSSProperties}>
-          <span className="race__dot" />
+          <span className="race__emoji">{game.mascots.find((d) => d.id === m.id)?.emoji}</span>
           <b>{mName(game, m.id)}</b>
           <span>
             {m.status === 'finished' ? ordinal(m.place!) : m.status === 'dq' ? 'DQ' : `space ${m.pos}`}

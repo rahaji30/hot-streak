@@ -306,7 +306,7 @@ export class Race {
 
   private checkEnd() {
     const racing = this.mascots.filter((m) => m.status === 'racing');
-    if (racing.length > 1) return;
+    if (racing.length > (this.config.track.runToLastMascot ? 0 : 1)) return;
     for (const m of racing) {
       const place = Math.min(...this.openPlaces);
       this.openPlaces = this.openPlaces.filter((p) => p !== place);

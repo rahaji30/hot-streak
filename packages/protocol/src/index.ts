@@ -157,6 +157,8 @@ export interface PublicGame {
     mascots: MascotState[];
     log: RaceEvent[];
     cards: Record<string, CardView>;
+    /** Everyone's points "if the race ended now": racing mascots placed in their current order. Best first. */
+    projection: { playerId: string; balance: number; delta: number; projected: number }[];
   };
   live: null | { markets: LiveMarket[]; betCounts: Record<string, number>; done: string[] };
   result: null | RaceResult;

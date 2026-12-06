@@ -20,6 +20,8 @@ export interface TrackConfig {
   finalStretchFrom: number;
   startOverrides: Partial<Record<MascotId, number>>;
   laneStars: Partial<Record<string, number[]>>;
+  /** Keep racing until every mascot has finished or been disqualified. */
+  runToLastMascot?: boolean;
 }
 
 export interface CardEffect {

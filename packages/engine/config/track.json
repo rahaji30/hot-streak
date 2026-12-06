@@ -1,5 +1,5 @@
 {
-  "$comment": "PLACEHOLDER track geometry until the real board is measured. Spaces are numbered from the back of the track (0) to the finish line. Stars are spread out: 3 stars, 5 spaces apart.",
+  "$comment": "PLACEHOLDER track geometry until the real board is measured. Spaces are numbered from the back of the track (0) to the finish line. Stars are spread out: 3 stars, 5 spaces apart. runToLastMascot: true = the race keeps going until every mascot has finished or been disqualified (so every side bet and live bet plays out); false = the original rule, the 4th takes the last place once 3 are done.",
   "lanes": 4,
   "finishSpace": 18,
   "startSpace": 3,
@@ -15,5 +15,6 @@
   ],
   "finalStretchFrom": 14,
   "startOverrides": {},
-  "laneStars": {}
+  "laneStars": {},
+  "runToLastMascot": true
 }

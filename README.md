@@ -63,8 +63,8 @@ Free Render tier: the server sleeps after ~15 minutes idle, so the first visit c
 | Scouting report | This race's animals, face-up cards, win %, the 2 side bets, who's put a card in | Pick 1 of your 3 cards to slip into the deck (before any betting) |
 | Draft | Ticket board, whose pick it is | Your pick (30 s; auto-picks if you're away); your card stays on screen |
 | Safe or Risky? | Who's locked in | Safe/Risky per ticket, double one (race 3); your card stays on screen |
-| Race | Animated track, card flips, commentary, sound | Your tickets live; your card lights up and buzzes when it's in play; emotes |
-| Track folds | 3 live bet questions + countdown | Live bets (up to 25% of your points) |
+| Race | Animated track, card flips, commentary, race positions, and an "If it ended now" player leaderboard | Your tickets, your live bets, and where you'd finish if it ended now; your card lights up and buzzes when it's in play; emotes |
+| Track folds | 3 live bet questions + countdown | Live bets (5 points each break for everyone, one bet per question); your placed bets are listed at the top |
 | Payout | Results, side bets, everyone's winnings, replay | Your line-by-line payout |
 | Who put in what | Everyone's secret card, the biggest swing, and whose bets each card helped or hurt | Your card, who it helped or cost, and whose card hit you hardest |
 | Final | Champion, leaderboard, fortunes | Your rank and fortune |
@@ -117,11 +117,14 @@ After changing rules, run `pnpm --filter @hs/engine sim`: it plays 10,000 races 
 7. **Green cards** never cause collisions and stop mascots on the last space before the finish.
 8. **Draft:** only the top ticket of each mascot's stack can be taken; you may take two tickets on the same mascot.
 9. **Race 3 doubling** is required (defaults to your first ticket if you don't choose).
-10. **Live bets:** only the 3 most suspenseful questions are shown (closest to 50/50, one of each kind first). "Anyone else gets disqualified" means any DQ after the bet. The 25% stake cap is per fold. A winning live bet always pays at least 1 point.
+10. **Live bets:** only the 3 most suspenseful questions are shown (closest to 50/50, one of each kind first). "Anyone else gets disqualified" means any DQ after the bet. Everyone gets the same 5 points to bet each fold (`budgetPerFold` in `live.json`), whatever their balance, and can bet once per question. A winning live bet always pays at least 1 point.
 11. **Side bets:** 2 fresh random questions each race. With 8 players there are only 14 tickets, so the last 2 picks of the draft are skipped.
 12. **Secret card first:** you choose it during the scouting report, before the draft. Anyone who doesn't choose in time gets a random card from their hand.
 13. **"Who affected whose bets":** each secret card's effect is measured by replaying the exact same race (same deck order and shuffle seeds) with that card doing nothing, then comparing everyone's ticket winnings (live bets not included). When a card changed no payouts, the reveal shows whose mascot bets it pushed forward or set back.
 14. **Safety valve:** after 12 reshuffles, anyone still racing is ranked by distance (never happened in 10,000 simulated races).
+15. **Races run to the last mascot** (`runToLastMascot` in `track.json`): the race keeps going until every mascot has finished or been disqualified, so every side bet and live bet is settled on the track. This makes races longer (about 47 flips instead of 32). Set it to `false` for the board game's rule, where the 4th mascot takes the last place once 3 are done.
+16. **Risky payouts** get steadily worse the further back your mascot finishes: top ticket +16 / +2 / −3 / −5, middle +12 / +1 / −3 / −5, bottom +10 / 0 / −2 / −4 (1st / 2nd / 3rd / 4th). Safe never goes below 0. Edit `tickets.json` to tune.
+17. **"If it ended now"** ranks players as if the racing mascots finished in their current order (ties broken by lane), counting tickets and live bets placed so far.
 
 ---
 

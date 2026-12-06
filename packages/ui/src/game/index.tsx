@@ -26,6 +26,7 @@ export function RaceCard({ card, mascots, size = 'md', faceDown, flipKey, select
     <span className="hs-card__back" aria-label="Face-down card">?</span>
   ) : (
     <>
+      <span className="hs-card__icon" aria-hidden="true">{card.owner === 'multi' ? '👥' : mascots.find((m) => m.id === card.owner)?.emoji}</span>
       <span className="hs-card__who">{card.owner === 'multi' ? 'Everyone' : mascots.find((m) => m.id === card.owner)?.name}</span>
       <span className="hs-card__what">{card.owner === 'multi' ? card.label.replace(/^All: /, '') : card.label.replace(/^Start: /, '')}</span>
       {card.starter && <span className="hs-card__tag">Starter</span>}
@@ -60,23 +61,48 @@ export function TicketCard({ t, mascots, owner, onPick, highlight, scale = 'phon
   scale?: 'phone' | 'tv';
   children?: ReactNode;
 }) {
+  const def = t.kind === 'mascot' ? mascots.find((m) => m.id === t.mascot) : undefined;
   const color = t.kind === 'mascot' ? mascotColor(mascots, t.mascot!) : 'var(--hs-bet-side)';
-  const title = t.kind === 'mascot' ? mascots.find((m) => m.id === t.mascot)?.name : t.text;
+  const title = t.kind === 'mascot' ? def?.name : t.text;
   const sub = t.kind === 'mascot' ? `${t.stack![0].toUpperCase()}${t.stack!.slice(1)} ticket` : 'Side bet';
+  const cols = t.kind === 'mascot' ? ['1st', '2nd', '3rd', '4th'] : ['Happens', "Doesn't"];
+  const values = (risk: 'safe' | 'risky') => {
+    const row = t[risk];
+    return Array.isArray(row) ? row : [row.correct, row.wrong];
+  };
+  const num = (v: number) => (
+    <span className={cx('hs-ticket__num', v > 0 && 'is-pos', v < 0 && 'is-neg')}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'}</span>
+  );
+  const rowCls = (risk: 'safe' | 'risky') => cx('hs-ticket__payrow', t.risk === risk && 'is-chosen', t.risk && t.risk !== risk && 'is-other');
   const content = (
     <>
       <span className="hs-ticket__head">
-        <span className="hs-ticket__title">{title}</span>
+        {def?.emoji && <span className="hs-ticket__emoji" aria-hidden="true">{def.emoji}</span>}
+        <span className="hs-ticket__titles">
+          <span className="hs-ticket__title">{title}</span>
+          <span className="hs-ticket__sub">{sub}{t.doubled ? ', doubled' : ''}</span>
+        </span>
         {t.chance !== undefined && (
           <span className="hs-ticket__chance" title={t.kind === 'mascot' ? 'Chance to win' : 'Chance it happens'}>
             {pct(t.chance)}
-            <small>{t.kind === 'mascot' ? ' to win' : ' likely'}</small>
+            <small>{t.kind === 'mascot' ? 'to win' : 'likely'}</small>
           </span>
         )}
       </span>
-      <span className="hs-ticket__sub">{sub}{t.risk ? `, ${t.risk === 'risky' ? 'Risky' : 'Safe'}` : ''}{t.doubled ? ', doubled' : ''}</span>
-      <span className="hs-ticket__row"><b className="hs-ticket__safe">Safe</b>{payoutText(t, 'safe')}</span>
-      <span className="hs-ticket__row"><b className="hs-ticket__risky">Risky</b>{payoutText(t, 'risky')}</span>
+      <span className={cx('hs-ticket__pay', t.kind !== 'mascot' && 'is-side')} role="table" aria-label="Payouts">
+        <span className="hs-ticket__payrow hs-ticket__cols" role="row">
+          <span role="columnheader" />
+          {cols.map((c) => <span key={c} role="columnheader">{c}</span>)}
+        </span>
+        {(['safe', 'risky'] as const).map((risk) => (
+          <span key={risk} className={rowCls(risk)} role="row">
+            <b role="rowheader" className={risk === 'safe' ? 'hs-ticket__safe' : 'hs-ticket__risky'}>
+              {risk === 'safe' ? 'Safe' : 'Risky'}{t.risk === risk && <span className="hs-ticket__check" aria-label="your pick"> ✓</span>}
+            </b>
+            {values(risk).map((v, i) => <span key={i} role="cell">{num(v)}</span>)}
+          </span>
+        ))}
+      </span>
       {owner && (
         <span className="hs-ticket__owner">
           <Avatar name={owner.name} seat={owner.seat} size={scale === 'tv' ? 40 : 28} avatar={owner.avatar} />

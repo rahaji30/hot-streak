@@ -260,7 +260,13 @@ button.hs-emote:active { transform: scale(.9); }
 .hs-card--sm { width: 82px; height: 112px; }
 .hs-card--md { width: 110px; height: 150px; }
 .hs-card--lg { width: 220px; height: 300px; padding: 28px 20px 18px; border-radius: var(--hs-radius-card); box-shadow: inset 0 20px 0 var(--card), 0 8px 0 var(--hs-surface-sunken); }
-.hs-card__who { font-weight: 700; font-size: .72em; color: var(--hs-text-inverse); opacity: .75; }
+.hs-card__icon { position: absolute; top: 14px; right: 8px; font-size: 26px; line-height: 1; }
+.hs-card--sm { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.hs-card--sm .hs-card__icon { position: static; font-size: 22px; }
+.hs-card--sm .hs-card__who { padding-right: 0; }
+.hs-card--sm .hs-card__what { margin-top: auto; }
+.hs-card--lg .hs-card__icon { font-size: 52px; top: 28px; right: 16px; }
+.hs-card__who { padding-right: 1.6em; font-weight: 700; font-size: .72em; color: var(--hs-text-inverse); opacity: .75; }
 .hs-card--sm .hs-card__who { font-size: 11px; }
 .hs-card--lg .hs-card__who { font-size: 22px; }
 .hs-card__what { font-family: var(--hs-type-family-display); font-weight: 800; font-stretch: 80%; line-height: 1; font-size: 20px; }
@@ -288,14 +294,26 @@ button.hs-emote:active { transform: scale(.9); }
 .hs-ticket.is-button:hover { background: var(--hs-surface-overlay); }
 .hs-ticket.is-highlight { box-shadow: inset 6px 0 0 var(--ticket), 0 0 0 3px var(--hs-action-primary); }
 .hs-ticket.is-owned { opacity: .92; }
-.hs-ticket__head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.hs-ticket__title { font-weight: 700; font-size: 1.05em; }
+.hs-ticket__head { display: flex; gap: 10px; align-items: center; }
+.hs-ticket__emoji { font-size: 1.9em; line-height: 1; }
+.hs-ticket__titles { display: grid; flex: 1; min-width: 0; }
+.hs-ticket__title { font-weight: 800; font-size: 1.15em; line-height: 1.15; }
 .hs-ticket--tv .hs-ticket__title { font-size: var(--hs-type-tv-body); }
-.hs-ticket__chance { font-weight: 700; color: var(--hs-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hs-ticket__chance small { font-weight: 400; color: var(--hs-text-muted); }
-.hs-ticket__sub { font-size: .85em; color: var(--hs-text-muted); }
-.hs-ticket__row { display: flex; gap: 10px; font-size: .9em; font-variant-numeric: tabular-nums; white-space: pre; color: var(--hs-text-secondary); }
-.hs-ticket__row b { min-width: 3.6em; }
+.hs-ticket__sub { font-size: .82em; color: var(--hs-text-muted); }
+.hs-ticket__chance { display: grid; justify-items: end; font-weight: 800; font-size: 1.1em; line-height: 1; color: var(--hs-text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hs-ticket__chance small { font-weight: 400; font-size: .68em; color: var(--hs-text-muted); margin-top: 2px; }
+.hs-ticket__pay { display: grid; gap: 2px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.hs-ticket__payrow { display: grid; grid-template-columns: 4.6em repeat(4, minmax(0, 1fr)); align-items: center; padding: 3px 6px; border-radius: var(--hs-radius-chip); }
+.hs-ticket__pay.is-side .hs-ticket__payrow { grid-template-columns: 4.6em repeat(2, minmax(0, 1fr)); }
+.hs-ticket__payrow > span { text-align: center; }
+.hs-ticket__cols { font-size: .75em; color: var(--hs-text-muted); padding-block: 0; }
+.hs-ticket__payrow b { font-size: .85em; }
+.hs-ticket__num { font-weight: 800; font-size: 1.05em; color: var(--hs-text-secondary); }
+.hs-ticket__num.is-pos { color: var(--hs-status-win); }
+.hs-ticket__num.is-neg { color: var(--hs-status-loss); }
+.hs-ticket__payrow.is-chosen { background: var(--hs-surface-overlay); }
+.hs-ticket__payrow.is-other { opacity: .45; }
+.hs-ticket__check { color: var(--hs-text-primary); }
 .hs-ticket__safe { color: var(--hs-bet-safe); }
 .hs-ticket__risky { color: var(--hs-bet-risky); }
 .hs-ticket__owner { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 700; }

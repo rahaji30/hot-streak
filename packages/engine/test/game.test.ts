@@ -190,13 +190,23 @@ describe('live bets', () => {
     }
   });
 
-  it('stake is capped at 25% of balance (min 1) per break, and locked sides are refused', () => {
+  it('everyone gets the same live budget per break, one bet per question, and locked sides are refused', () => {
     const g = toFold(20);
     const open = g.liveMarkets.find((m) => !m.yes.locked || !m.no.locked)!;
     const sideName = open.yes.locked ? 'no' : 'yes';
-    expect(g.liveCap('p0')).toBe(1); // balance 0 → min stake 1
-    expect(g.placeLiveBet('p0', open.id, sideName, 1).ok).toBe(true);
-    expect(g.placeLiveBet('p0', open.id, sideName, 1).ok).toBe(false);
+    // Everyone gets the same budget, whatever their balance.
+    g.adjustBalance('p1', 40);
+    expect(g.liveCap('p0')).toBe(5);
+    expect(g.liveCap('p1')).toBe(5);
+    expect(g.placeLiveBet('p0', open.id, sideName, 6).ok).toBe(false);
+    expect(g.placeLiveBet('p0', open.id, sideName, 2).ok).toBe(true);
+    // One bet per question.
+    expect(g.placeLiveBet('p0', open.id, sideName, 1)).toMatchObject({ ok: false, message: 'You already bet on that one.' });
+    const other = g.liveMarkets.find((m) => m.id !== open.id && (!m.yes.locked || !m.no.locked));
+    if (other) {
+      expect(g.placeLiveBet('p0', other.id, other.yes.locked ? 'no' : 'yes', 3).ok).toBe(true);
+      expect(g.liveStaked('p0')).toBe(5);
+    }
     const locked = g.liveMarkets.flatMap((m) => [m.yes.locked && ([m.id, 'yes'] as const), m.no.locked && ([m.id, 'no'] as const)]).find(Boolean);
     if (locked) expect(g.placeLiveBet('p1', locked[0], locked[1], 1).ok).toBe(false);
   });
@@ -210,6 +220,41 @@ describe('live bets', () => {
     while (g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION') (g.phase === 'RACE' ? g.flip() : g.closeLive());
     const line = g.results[0].players.find((p) => p.playerId === 'p0')!.lines.find((l) => l.label.startsWith('Live'))!;
     expect(line.detail === 'Won' ? line.amount === Math.max(1, Math.round(open[sideName].multiple - 1)) : line.amount === -1).toBe(true);
+  });
+});
+
+describe('payout tables and projection', () => {
+  it('risky tickets get steadily worse the further back the mascot finishes; safe never goes negative', () => {
+    const g = new Game(bots(2), { seed: 3, ...fast });
+    for (const t of g.tickets.filter((x) => x.kind === 'mascot')) {
+      const risky = t.risky as number[], safe = t.safe as number[];
+      for (let i = 1; i < 4; i++) expect(risky[i]).toBeLessThan(risky[i - 1]);
+      expect(Math.min(...safe)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('projects everyone’s points "if the race ended now", and matches the real payout when it does end', () => {
+    const g = new Game(bots(3), { seed: 12, ...fast });
+    g.startDraft();
+    while (g.phase === 'DRAFT') g.autoPick(g.currentDrafter!);
+    g.startRace();
+    expect(g.projectedStandings()).toHaveLength(3);
+    let lastProjection = g.projectedStandings()!;
+    while (g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION') {
+      if (g.phase === 'RACE') {
+        const before = g.projectedStandings()!;
+        g.flip();
+        if ((g.phase as string) !== 'PAYOUT') lastProjection = before;
+      } else g.closeLive();
+    }
+    // After the race, the projection uses the final standings: it equals the real deltas (ticket lines only, no live bets here).
+    const r = g.results[0];
+    const final = g.projectedStandings()!;
+    for (const p of r.players) {
+      const f = final.find((x) => x.playerId === p.playerId)!;
+      expect(f.delta).toBe(p.lines.reduce((s, l) => s + l.amount, 0));
+    }
+    expect(lastProjection).toBeTruthy();
   });
 });
 
