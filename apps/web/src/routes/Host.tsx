@@ -162,7 +162,9 @@ export function HostScreen() {
 export function Wordmark({ small }: { small?: boolean }) {
   return (
     <span className={small ? 'wordmark wordmark--small' : 'wordmark'} aria-label="Hot Streak">
-      <span className="wordmark__flame" aria-hidden="true">🔥</span>
+      <svg className="wordmark__flame" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M13.4 1.8c.4 2.7-.8 4.5-2.3 6.1-1.6 1.8-3.3 3.6-3.3 6.5 0 3.3 2.4 5.8 5.4 5.8s5.3-2.5 5.3-5.6c0-2.3-1.1-4-2.2-5.3.1 1.7-.6 2.9-1.8 3.4.8-4.4-.4-8.5-1.1-10.9z" /><path d="M8.3 7.6C6.2 9.3 4.6 11.6 4.6 14.4c0 1.9.8 3.6 2.1 4.7-1.7-3.7-.1-7.6 1.6-11.5z" opacity=".55" />
+      </svg>
       Hot Streak
     </span>
   );

@@ -1,5 +1,5 @@
 {
-  "$comment": "ALL VALUES ARE PLACEHOLDERS until photos of the physical tickets arrive. Mascot tickets pay by finish place [1st, 2nd, 3rd, 4th]; 4th always pays 0. Side-bet tickets pay if the thing happens (correct) or not (wrong). Negative = you lose points. To change one ticket only, add it under overrides, e.g. \"gobbler.top\": { \"risky\": [20, 1, -4, 0] }.",
+  "$comment": "ALL VALUES ARE PLACEHOLDERS until photos of the physical tickets arrive. Mascot tickets pay by finish place [1st, 2nd, 3rd, 4th]. Safe: 4th pays 0. Risky: pays big for 1st and gets steadily worse after that, so 4th (or a DQ in last) costs the most. Side-bet tickets pay if the thing happens (correct) or not (wrong). Negative = you lose points. To change one ticket only, add it under overrides, e.g. \"gobbler.top\": { \"risky\": [20, 2, -4, -6] }.",
   "startingBalance": 0,
   "mascot": {
     "top": {
@@ -11,9 +11,9 @@
       ],
       "risky": [
         16,
-        1,
+        2,
         -3,
-        0
+        -5
       ]
     },
     "middle": {
@@ -26,8 +26,8 @@
       "risky": [
         12,
         1,
-        -2,
-        0
+        -3,
+        -5
       ]
     },
     "bottom": {
@@ -41,7 +41,7 @@
         10,
         0,
         -2,
-        0
+        -4
       ]
     }
   },

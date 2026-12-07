@@ -166,13 +166,39 @@ describe('out of bounds, folds, places', () => {
     expect(u.payoutPlace).toBe(4);
   });
 
-  it('race ends when 3 mascots are done; the 4th takes the remaining place', () => {
-    const r = rig([card('gobbler', { move: 5 }), card('hurley', { move: 5 }), card('dangle', { move: 5 })], (r) => r.mascots.forEach((x) => (x.pos = 15)));
+  it('the race keeps going until the last mascot finishes or is disqualified', () => {
+    const r = rig([card('gobbler', { move: 5 }), card('hurley', { move: 5 }), card('dangle', { move: 5 }), card('mum', { move: 5 })], (r) => r.mascots.forEach((x) => (x.pos = 15)));
+    r.flipNext();
+    r.flipNext();
+    r.flipNext();
+    expect(r.ended).toBe(false);
+    r.flipNext();
+    expect(r.ended).toBe(true);
+    expect(r.standings().map((s) => [s.mascot, s.place, s.status])).toEqual([['gobbler', 1, 'finished'], ['hurley', 2, 'finished'], ['dangle', 3, 'finished'], ['mum', 4, 'finished']]);
+  });
+
+  it('with runToLastMascot off, the original rule applies: the 4th takes the last place once 3 are done', () => {
+    const cfg = { ...C, track: { ...C.track, runToLastMascot: false } };
+    const deck = [card('gobbler', { move: 5 }), card('hurley', { move: 5 }), card('dangle', { move: 5 })];
+    const r = new Race([...deck], cfg);
+    r.start(makeRng(1));
+    r.deck = deck.slice();
+    r.mascots.forEach((x) => (x.pos = 15));
     r.flipNext();
     r.flipNext();
     r.flipNext();
     expect(r.ended).toBe(true);
-    expect(r.standings().map((s) => [s.mascot, s.place])).toEqual([['gobbler', 1], ['hurley', 2], ['dangle', 3], ['mum', 4]]);
+    expect(r.mascot('mum').place).toBe(4);
+  });
+
+  it('every simulated race ends with all 4 places decided and nobody still racing (unless the safety valve kicked in)', () => {
+    const lib = buildCards();
+    const rng = makeRng(5);
+    for (let i = 0; i < 2000; i++) {
+      const race = new Race([...lib.starters, ...shuffle(lib.pool, rng).slice(0, 14)], C, { snapshots: false });
+      race.runToEnd(rng);
+      if (race.reshuffles <= C.deck.maxReshuffles) expect(race.mascots.every((m) => m.status !== 'racing')).toBe(true);
+    }
   });
 });
 
@@ -203,7 +229,7 @@ describe('simulation baseline (10,000 races)', () => {
       wins[w] = (wins[w] ?? 0) + 1;
     }
     expect(flips / N).toBeGreaterThan(20);
-    expect(flips / N).toBeLessThan(45);
+    expect(flips / N).toBeLessThan(55);
     for (const v of Object.values(wins)) expect(v / N).toBeGreaterThan(0.18);
   });
 });

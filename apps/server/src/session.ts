@@ -413,6 +413,7 @@ export class GameSession {
             mascots: race.mascots.map((m) => ({ ...m })),
             log: race.log,
             cards: Object.fromEntries(race.cards.map((c) => [c.id, this.cardView(c)])),
+            projection: g.phase === 'RACE' || g.phase === 'FOLD_INTERMISSION' ? g.projectedStandings() ?? [] : [],
           }
         : null,
       live:

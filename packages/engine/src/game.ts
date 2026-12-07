@@ -390,9 +390,9 @@ export class Game {
     this.phase = 'FOLD_INTERMISSION';
   }
 
-  liveCap(playerId: string) {
-    const p = this.player(playerId)!;
-    return Math.max(this.config.live.minStake, Math.floor(p.balance * this.config.live.maxStakeShare));
+  /** Everyone gets the same live-bet budget at each fold. */
+  liveCap(_playerId?: string) {
+    return this.config.live.budgetPerFold;
   }
   /** Stake already placed in the current break. */
   liveStaked(playerId: string) {
@@ -408,6 +408,10 @@ export class Game {
     if (s.locked) return fail('That side is locked: too likely to happen.');
     const amount = Math.floor(stake);
     if (!(amount >= 1)) return fail('Bet at least 1.');
+    const fold = this.race!.foldsDone;
+    if (this.config.live.oneBetPerQuestion && this.liveBets.some((b) => b.playerId === playerId && b.marketId === marketId && b.fold === fold)) {
+      return fail('You already bet on that one.');
+    }
     const left = this.liveCap(playerId) - this.liveStaked(playerId);
     if (amount > left) return fail(left > 0 ? `You can bet ${left} more this break.` : "You've hit your live-bet limit for this break.");
     const q = sideName === 'yes' ? m.question : `NOT: ${m.question}`;
@@ -540,10 +544,36 @@ export class Game {
     this.phase = 'PAYOUT';
   }
 
-  private liveOutcome(b: LiveBet): boolean {
+  /**
+   * "If the race ended right now": finished mascots keep their places, the rest are ranked by how far
+   * along they are, DQ'd mascots stay at the bottom. Returns each player's projected points.
+   */
+  projectedStandings(): { playerId: string; balance: number; delta: number; projected: number }[] | null {
+    const race = this.race;
+    if (!race) return null;
+    const mascots = race.mascots.map((m) => ({ ...m }));
+    const open = race.openPlaces.slice().sort((a, b) => a - b);
+    mascots
+      .filter((m) => m.status === 'racing')
+      .sort((a, b) => b.pos - a.pos || a.lane - b.lane)
+      .forEach((m, i) => (m.place = m.payoutPlace = open[i] ?? 4));
+    return this.players
+      .map((p) => {
+        let delta = this.ticketLines(p.id, mascots, race.log).reduce((s, l) => s + l.amount, 0);
+        for (const b of this.liveBets.filter((x) => x.playerId === p.id)) {
+          const yes = this.liveOutcome(b, mascots);
+          const won = b.side === 'yes' ? yes : !yes;
+          delta += won ? Math.max(1, Math.round(b.stake * (b.multiple - 1))) : -b.stake;
+        }
+        return { playerId: p.id, balance: p.balance, delta, projected: Math.max(0, p.balance + delta) };
+      })
+      .sort((a, b) => b.projected - a.projected);
+  }
+
+  private liveOutcome(b: LiveBet, mascots?: MascotState[]): boolean {
     const race = this.race!;
     if (b.marketId === 'another-dq') return race.log.slice(b.logIndex).some((e) => e.type === 'DQ');
-    const m = race.mascot(b.mascot!);
+    const m = (mascots ?? race.mascots).find((x) => x.id === b.mascot)!;
     if (b.marketId.startsWith('win-')) return m.place === 1;
     if (b.marketId.startsWith('top2-')) return m.place! <= 2;
     if (b.marketId.startsWith('dq-')) return m.status === 'dq';

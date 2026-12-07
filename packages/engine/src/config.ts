@@ -26,8 +26,10 @@ export interface LiveConfig {
   minMultiple: number;
   maxMultiple: number;
   lockAbove: number;
-  maxStakeShare: number;
-  minStake: number;
+  /** Same live-bet budget for everyone at each fold, regardless of balance. */
+  budgetPerFold: number;
+  /** One bet per question per player per fold. */
+  oneBetPerQuestion: boolean;
   /** How many live questions to show at a fold. */
   marketsShown: number;
 }

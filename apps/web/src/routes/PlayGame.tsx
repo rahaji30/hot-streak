@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AvatarParams, EmoteKind, MascotId, PrivateGame, PublicGame, Risk, RoomSnapshot } from '@hs/protocol';
 import { EMOTES } from '@hs/protocol';
-import { Avatar, Badge, Button, Caricature, Emote, Heading, Leaderboard, RaceCard, RaceTrack, SafeRiskyToggle, Text, TicketCard, TimerRing, pct } from '@hs/ui';
+import { laneVars, Avatar, Badge, Button, Caricature, Emote, Heading, Leaderboard, RaceCard, RaceTrack, SafeRiskyToggle, Text, TicketCard, TimerRing, pct } from '@hs/ui';
 import { AvatarBuilder } from '../components/AvatarBuilder';
-import { mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
+import { betQuestion, lineLabel, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
 import type { HsSocket } from '../lib/socket';
 
 export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnapshot; game: PublicGame | null; me: PrivateGame | null; playerId: string; socket: HsSocket }) {
@@ -98,6 +98,8 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
     screen = (
       <div className="stack">
         <RaceTrack mascots={g.race!.mascots} defs={g.mascots} track={g.track} backEdge={g.race!.backEdge} highlight={myMascots} compact />
+        <MyProjection game={g} playerId={playerId} />
+        {m.liveBets.length > 0 && <MyLiveBets bets={m.liveBets} title="Your live bets" />}
         <Text tone="secondary" size="label">Your tickets</Text>
         <div className="tickets">
           {myTickets.map((t) => {
@@ -123,7 +125,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
         <ul className="lines">
           {mine?.lines.map((l, i) => (
             <li key={i}>
-              <span>{l.label}<small>{l.detail}</small></span>
+              <span>{lineLabel(l.label)}<small>{l.detail}</small></span>
               <b className={l.amount > 0 ? 'is-win' : l.amount < 0 ? 'is-loss' : ''}>{signed(l.amount)}</b>
             </li>
           ))}
@@ -250,7 +252,7 @@ function SubmitForm({ game, me, myTickets, timer, onSubmit }: {
       {myTickets.length === 0 && <Text tone="secondary">No tickets this race. Sit back and cheer.</Text>}
       {myTickets.map((t) => (
         <div key={t.id} className="betrow">
-          <TicketCard t={t} mascots={game.mascots} highlight={dbl === t.id} />
+          <TicketCard t={{ ...t, risk: risks[t.id] ?? 'safe', doubled: dbl === t.id }} mascots={game.mascots} highlight={dbl === t.id} />
           <div className="betrow__ctrls">
             <SafeRiskyToggle value={risks[t.id] ?? 'safe'} onChange={(v) => setRisks((r) => ({ ...r, [t.id]: v }))} />
             {finalRace && (
@@ -289,7 +291,7 @@ function CardPick({ game, me, socket, timer, onAck }: { game: PublicGame; me: Pr
       </div>
       <ul className="oddslist">
         {game.mascots.map((x) => (
-          <li key={x.id} style={{ ['--mascot' as string]: `var(--hs-racer-${x.color})` } as CSSProperties}>
+          <li key={x.id} style={laneVars(x.color)}>
             <span className="oddslist__emoji">{x.emoji}</span>
             <b>{x.name}</b>
             <span>{pct(game.odds?.win[x.id])} to win</span>
@@ -320,6 +322,41 @@ function MyCards({ game, me, inPlay }: { game: PublicGame; me: PrivateGame; inPl
   );
 }
 
+const liveWin = (b: { stake: number; multiple: number }) => Math.max(1, Math.round(b.stake * (b.multiple - 1)));
+
+/** Your live bets so far: what you backed, what you staked, what it pays. */
+function MyLiveBets({ bets, title }: { bets: PrivateGame['liveBets']; title: string }) {
+  return (
+    <div className="mylive" aria-live="polite">
+      <span className="mylive__head">{title}</span>
+      <ul>
+        {bets.map((b, i) => (
+          <li key={`${b.marketId}-${i}`}>
+            <span className={`mylive__side is-${b.side}`}>{b.side === 'yes' ? 'Yes' : 'No'}</span>
+            <span className="mylive__q">{betQuestion(b.question)}?</span>
+            <span className="mylive__amt"><b>+{liveWin(b)}</b><small>risk {b.stake}</small></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Where you'd stand if the race ended right now. */
+function MyProjection({ game, playerId }: { game: PublicGame; playerId: string }) {
+  const rows = game.race?.projection ?? [];
+  const i = rows.findIndex((r) => r.playerId === playerId);
+  if (i < 0) return null;
+  const r = rows[i];
+  return (
+    <div className="myproj">
+      <span>If it ended now</span>
+      <b>{ordinal(i + 1)} of {rows.length}</b>
+      <span className="myproj__pts">{r.projected} pts <small className={r.delta > 0 ? 'is-win' : r.delta < 0 ? 'is-loss' : ''}>({r.delta > 0 ? `+${r.delta}` : r.delta < 0 ? `−${-r.delta}` : '±0'})</small></span>
+    </div>
+  );
+}
+
 function LiveBets({ game, me, socket, timer, onAck }: { game: PublicGame; me: PrivateGame; socket: HsSocket; timer: React.ReactNode; onAck: (r: { ok: boolean; message?: string }) => void }) {
   const left = Math.max(0, me.liveCap - me.liveStaked);
   const [stake, setStake] = useState(1);
@@ -329,7 +366,8 @@ function LiveBets({ game, me, socket, timer, onAck }: { game: PublicGame; me: Pr
   return (
     <div className="stack">
       <div className="phead"><Heading level={1} size="title">Live bets</Heading>{timer}</div>
-      <Text tone="secondary">High risk, low reward. You can bet up to {me.liveCap} this break; {left} left.</Text>
+      <Text tone="secondary">Everyone gets {me.liveCap} points to bet each break, one bet per question. <b>{left} left.</b></Text>
+      {myBets.length > 0 && <MyLiveBets bets={myBets} title="Your bets this break" />}
       {left > 0 && (
         <div className="stake">
           <span>Stake</span>
@@ -349,7 +387,7 @@ function LiveBets({ game, me, socket, timer, onAck }: { game: PublicGame; me: Pr
                   key={side}
                   size="sm"
                   variant={side === 'yes' ? 'primary' : 'secondary'}
-                  disabled={s.locked || left <= 0 || me.liveDone}
+                  disabled={s.locked || left <= 0 || me.liveDone || myBets.some((b) => b.marketId === mk.id)}
                   onClick={() => socket.emit('game:live', { marketId: mk.id, side, stake }, onAck)}
                 >
                   {side === 'yes' ? 'Yes' : 'No'} {s.locked ? '🔒' : `${s.multiple}×`}
@@ -359,11 +397,6 @@ function LiveBets({ game, me, socket, timer, onAck }: { game: PublicGame; me: Pr
           </li>
         ))}
       </ul>
-      {myBets.length > 0 && (
-        <ul className="lines">
-          {myBets.map((b, i) => <li key={i}><span>{b.question}</span><b>{b.stake} at {b.multiple}×</b></li>)}
-        </ul>
-      )}
       <Button block variant={me.liveDone ? 'secondary' : 'primary'} disabled={me.liveDone} onClick={() => socket.emit('game:liveDone', onAck)}>
         {me.liveDone ? 'Done. Waiting for the others' : "I'm done betting"}
       </Button>

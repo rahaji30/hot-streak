@@ -52,7 +52,16 @@ export function commentary(events: RaceEvent[], game: Pick<PublicGame, 'mascots'
 
 export const mName = (game: Pick<PublicGame, 'mascots'>, id: MascotId) => mascotName({ ...DEFAULT_CONFIG, mascots: game.mascots }, id);
 export const ordinal = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
-export const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+/** A live-bet question without the engine's "NOT: " prefix (the Yes/No chip says which side you took). */
+export const betQuestion = (q: string) => q.replace(/^NOT: /, '');
+/** Short, readable payout line label: "Penguin, Risky" or "Live bet: No on Fox finishes top 2". */
+export const lineLabel = (label: string) =>
+  label
+    .replace(/ \((top|middle|bottom) ticket\)/, '')
+    .replace(/ \(\d+ at [\d.]+×\)$/, '')
+    .replace(/^Live: NOT: (.*)$/, 'Live bet: No on $1')
+    .replace(/^Live: (?!Live bet)(.*)$/, 'Live bet: Yes on $1');
 
 /** Events of the most recent flip (what the TV is animating right now). */
 export function lastFlipEvents(game: PublicGame): RaceEvent[] {
