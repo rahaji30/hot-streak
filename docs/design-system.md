@@ -42,13 +42,13 @@ The page background is one gradient: neutral-950 black for the top-left ~40%, fa
 
 ## 4pt grid
 
-Every spacing value and corner radius is a multiple of 4. The space scale is 4, 8, 12, 16, 24, 32, 48, 64. One-off paddings in the stylesheets were snapped to the nearest step.
+Every spacing value is a multiple of 4 (corner radii are their own scale, below). The space scale is 4, 8, 12, 16, 24, 32, 48, 64. One-off paddings in the stylesheets were snapped to the nearest step.
 
 ## Strokes, radius, elevation
 
 - One stroke width: `--hs-border-width` (1px). Selection and focus use a 2px brand ring (`--hs-border-selected`, `--hs-border-focus`).
 - No one-sided colour stripes. Separate things with surface contrast and spacing first, then strokes.
-- Radius (tight corners): `control`/`option` 8px (buttons, rows, option tiles), `card`/`ticket` 12px, `inner`/`tag`/`chip` 4px. Only avatars and round icon buttons are circles.
+- Radius: `control`/`option` 14px (buttons, rows, option tiles), `card`/`ticket` 20px, `inner` 10px (segments inside a control), `tag` 6px, `chip` pill.
 - Elevation: `sm` (buttons, small cards), `md` (racers, big card), `lg` (dialogs, overlays, emote bar).
 
 ## Type
@@ -61,7 +61,7 @@ Every spacing value and corner radius is a multiple of 4. The space scale is 4, 
 ## Components
 
 - **Buttons:** primary is brand-filled with dark text; secondary is neutral-700 with a 1px stroke; ghost is text only. Every button has hover, active, focus and disabled states. Phone height 56px, small 40px, TV 64px.
-- **Race card:** a dark card tinted from its mascot colour, with the animal emoji and name in `--mascot-text` and the action in large type.
+- **Race card:** a gradient from its mascot colour (900) into near-black (neutral-950), with the animal emoji and name in `--mascot-text` and the action in large type.
 - **Bet ticket:** neutral surface; the animal sits in a tinted tile; one 1st–4th header row; signed numbers in success/danger; your Safe/Risky choice highlighted with a ✓, the other row dimmed.
 - **Track:** neutral asphalt, so the four racers own the colour on screen. White stars, a faint brand tint on the final stretch, a checkered finish.
 - **Leaderboards:** the rank column, avatar, name and points. 1st place is amber, "you" gets the brand ring.

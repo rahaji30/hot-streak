@@ -340,7 +340,7 @@
 .lines b.is-loss { color: var(--hs-status-loss); }
 .fortune {
   padding: 20px; border-radius: var(--hs-radius-card); display: grid; gap: 8px;
-  background: linear-gradient(160deg, var(--hs-surface-brand), var(--hs-surface-raised) 80%);
+  background: linear-gradient(160deg, var(--hs-surface-brand), var(--hs-surface-sunken) 78%);
   border: var(--hs-border-width) solid color-mix(in oklab, var(--hs-action-primary) 40%, var(--hs-border-subtle));
 }
 .fortune__amt { font: 800 36px/1 var(--hs-type-family-display); font-stretch: 80%; color: var(--hs-text-brand); font-variant-numeric: tabular-nums; }
@@ -409,7 +409,7 @@
 .builder2__head b { font-family: var(--hs-type-family-display); font-weight: var(--hs-type-weight-heavy); font-stretch: 85%; font-size: 24px; }
 .builder2__head span { color: var(--hs-text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .builder2__dots { display: flex; gap: 4px; }
-.builder2__dots button { flex: 1; height: 6px; border: 0; border-radius: 4px; background: var(--hs-border-subtle); padding: 0; cursor: pointer; }
+.builder2__dots button { flex: 1; height: 6px; border: 0; border-radius: 3px; background: var(--hs-border-subtle); padding: 0; cursor: pointer; }
 .builder2__dots button.is-done { background: var(--hs-border-strong); }
 .builder2__dots button.is-on { background: var(--hs-action-primary); }
 .builder2__rail {

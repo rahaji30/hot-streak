@@ -107,7 +107,7 @@ body {
 .hs-badge--locked { color: var(--hs-text-muted); }
 
 .hs-chip {
-  min-height: 44px; padding: 0 16px; border-radius: var(--hs-radius-option);
+  min-height: 44px; padding: 0 16px; border-radius: var(--hs-radius-chip);
   border: var(--hs-border-width) solid var(--hs-border-default); background: var(--hs-surface-raised); color: var(--hs-text-primary);
   font: 600 15px/1 var(--hs-type-family-body); cursor: pointer;
   transition: background-color var(--hs-motion-press-duration), border-color var(--hs-motion-press-duration);
@@ -281,7 +281,7 @@ button.hs-emote:active { transform: scale(.9); }
   --mascot-tint: var(--hs-racer-multi-tint); --mascot-deep: var(--hs-racer-multi-deep);
   position: relative; display: grid; align-content: space-between; justify-items: start;
   text-align: left; font: inherit; color: var(--hs-text-primary);
-  background: linear-gradient(165deg, var(--mascot-tint) 0%, var(--hs-surface-raised) 72%);
+  background: linear-gradient(165deg, var(--mascot-tint) 0%, var(--hs-surface-sunken) 70%);
   border: var(--hs-border-width) solid color-mix(in oklab, var(--mascot-line) 55%, transparent);
   border-radius: var(--hs-radius-control);
   box-shadow: var(--hs-elevation-sm);
