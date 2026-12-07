@@ -1,6 +1,6 @@
 // TV screens from avatars to final results. Everyone watches this; phones are the controllers.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { EmoteMessage, MascotId, MascotState, PublicGame, RaceEvent, RoomSnapshot } from '@hs/protocol';
+import type { EmoteMessage, MascotId, MascotState, PublicGame, RaceEvent, RoomSnapshot, Mood } from '@hs/protocol';
 import { Avatar, Badge, Button, Caricature, EmoteBurst, Heading, Leaderboard, RaceCard, RaceTrack, Text, TicketCard, TimerRing, mascotVars, pct, useEmoteQueue } from '@hs/ui';
 import { commentary, lastFlipEvents, mName, ordinal, signed, useCountdown, usePlayers, lineLabel } from '../lib/gameUi';
 import { play, setSound, soundOn } from '../lib/sound';
@@ -93,7 +93,7 @@ export function HostGame({ room, game, socket, emotes }: { room: RoomSnapshot; g
       <section className="tvg tvg--avatars">
         <div>
           <Heading level={1} scale="tv" size="hero">Make your racer</Heading>
-          <Text scale="tv" tone="secondary">Grab your phone: snap a selfie, tweak your cartoon, pick a jersey. Four of you will be suited up as mascots each race.</Text>
+          <Text scale="tv" tone="secondary">Grab your phone: snap a selfie, build your chibi, pick a jersey, and go as goofy as you dare. Your character reacts on the TV as the animals race.</Text>
         </div>
         <ul className="avatars">
           {room.players.map((p) => (
@@ -358,7 +358,7 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
   const live = game.phase === 'FOLD_INTERMISSION' ? game.live : null;
   return (
     <section className="tvg tvg--race">
-      <RaceTrack mascots={race.mascots} defs={game.mascots} track={game.track} backEdge={race.backEdge} />
+      <RaceTrack mascots={race.mascots} defs={game.mascots} track={game.track} backEdge={race.backEdge} events={lastFlipEvents(game)} />
       <div className="race__below">
         <div className="race__card">
           <RaceCard card={card} mascots={game.mascots} size="lg" flipKey={lastFlip?.flip ?? 0} />
@@ -422,6 +422,19 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
 /** The player leaderboard if the mascots finished in their current order. */
 function Projection({ game, players }: { game: PublicGame; players: Players }) {
   const rows = game.race?.projection ?? [];
+  // Faces react to how each player's "if it ended now" total moved on the last card.
+  const prev = useRef<Record<string, number>>({});
+  const flip = game.race?.flip ?? 0;
+  const moods = useMemo(() => {
+    const out: Record<string, Mood> = {};
+    rows.forEach((r, i) => {
+      const before = prev.current[r.playerId];
+      const change = before === undefined ? 0 : r.delta - before;
+      out[r.playerId] = change > 0 ? 'excited' : change < 0 ? (r.delta < 0 ? 'crying' : 'panicked') : i === 0 && r.delta > 0 ? 'smug' : 'neutral';
+    });
+    prev.current = Object.fromEntries(rows.map((r) => [r.playerId, r.delta]));
+    return out;
+  }, [flip]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <ol className="race__pos race__proj">
       {rows.map((r, i) => {
@@ -429,7 +442,7 @@ function Projection({ game, players }: { game: PublicGame; players: Players }) {
         return (
           <li key={r.playerId}>
             <span className="race__rank">{i + 1}</span>
-            <Avatar name={p?.name ?? '?'} seat={p?.seat} size={28} avatar={p?.avatar} />
+            <Avatar name={p?.name ?? '?'} seat={p?.seat} size={32} avatar={p?.avatar} mood={moods[r.playerId]} />
             <b>{p?.name ?? '?'}</b>
             <span className="race__projpts">
               <b>{r.projected}</b>
@@ -495,6 +508,7 @@ function Payout({ game, players }: { game: PublicGame; players: Players }) {
             avatar: players[p.playerId]?.avatar,
             balance: p.balanceAfter,
             delta: p.delta,
+            mood: p.delta > 5 ? 'excited' : p.delta > 0 ? 'overconfident' : p.delta < 0 ? 'crying' : 'confused',
             note: (
               <PayLines lines={p.lines} />
             ),
@@ -628,7 +642,7 @@ function Final({ game, players }: { game: PublicGame; players: Players }) {
   return (
     <section className="tvg tvg--final">
       <div className="final__champ">
-        {cp?.avatar && <div className="final__pic"><Caricature a={cp.avatar} /></div>}
+        {cp?.avatar && <div className="final__pic"><Caricature a={cp.avatar} mood="excited" /></div>}
         <div>
           <Text scale="tv" tone="secondary">Champion</Text>
           <Heading level={1} scale="tv" size="hero">{champ?.name}</Heading>
@@ -636,7 +650,7 @@ function Final({ game, players }: { game: PublicGame; players: Players }) {
         </div>
       </div>
       <Leaderboard
-        rows={st.map((s) => ({ id: s.playerId, name: s.name, seat: players[s.playerId]?.seat ?? 0, avatar: players[s.playerId]?.avatar, balance: s.balance, note: s.fortune }))}
+        rows={st.map((s, i) => ({ id: s.playerId, name: s.name, seat: players[s.playerId]?.seat ?? 0, avatar: players[s.playerId]?.avatar, balance: s.balance, note: s.fortune, mood: i === 0 ? 'excited' : i === st.length - 1 ? 'crying' : undefined }))}
       />
     </section>
   );

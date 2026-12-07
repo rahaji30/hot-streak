@@ -8,7 +8,7 @@ Every family is a 50–950 scale generated in OKLCH from its 500 value (`package
 
 | Family | 500 | Used for |
 |---|---|---|
-| Neutral | `#5E5E5E` (900 `#141414`) | Background (900), raised surfaces (800), overlays (700), strokes (700/600), text (50 primary, 300 secondary, 400 muted) |
+| Neutral | `#5E5E5E` (950 `#070707`) | Background (950, fading to brand-950 purple), cards and panels (950 black with a soft 700 outline), overlays (700), strokes (700/600), text (50 primary, 300 secondary, 400 muted) |
 | Brand purple | `#C183EB` | Primary buttons, selection rings, focus, timers, brand mark. Used sparingly. |
 | Mascot 1, blue | `#367BE2` | Lane 1 racer |
 | Mascot 2, green | `#36E27E` | Lane 2 racer |
@@ -36,11 +36,19 @@ On a black background the scale roles invert from the light-theme convention: te
 
 **Never colour alone:** each mascot always shows its animal emoji and name. Gains and losses always carry `+`/`−`. Safe and Risky are labelled.
 
+## Backdrop
+
+The page background is one gradient: neutral-950 black for the top-left ~40%, fading into brand-950 (deep purple) at the bottom-right (`--hs-surface-backdrop-start` → `--hs-surface-backdrop-end`). Panels sit on top in neutral-800.
+
+## 4pt grid
+
+Every spacing value is a multiple of 4 (corner radii are their own scale, below). The space scale is 4, 8, 12, 16, 24, 32, 48, 64. One-off paddings in the stylesheets were snapped to the nearest step.
+
 ## Strokes, radius, elevation
 
 - One stroke width: `--hs-border-width` (1px). Selection and focus use a 2px brand ring (`--hs-border-selected`, `--hs-border-focus`).
 - No one-sided colour stripes. Separate things with surface contrast and spacing first, then strokes.
-- Radius: `control` 14px (buttons, rows), `card`/`ticket` 20px, `inner` 10px (segments inside a control), `tag` 6px, `chip` pill.
+- Radius: `control`/`option` 14px (buttons, rows, option tiles), `card`/`ticket` 20px, `inner` 10px (segments inside a control), `tag` 6px, `chip` pill.
 - Elevation: `sm` (buttons, small cards), `md` (racers, big card), `lg` (dialogs, overlays, emote bar).
 
 ## Type
@@ -53,7 +61,18 @@ On a black background the scale roles invert from the light-theme convention: te
 ## Components
 
 - **Buttons:** primary is brand-filled with dark text; secondary is neutral-700 with a 1px stroke; ghost is text only. Every button has hover, active, focus and disabled states. Phone height 56px, small 40px, TV 64px.
-- **Race card:** a dark card tinted from its mascot colour, with the animal emoji and name in `--mascot-text` and the action in large type.
+- **Race card:** a gradient from its mascot colour (900) into near-black (neutral-950), with the animal emoji and name in `--mascot-text` and the action in large type.
 - **Bet ticket:** neutral surface; the animal sits in a tinted tile; one 1st–4th header row; signed numbers in success/danger; your Safe/Risky choice highlighted with a ✓, the other row dimmed.
 - **Track:** neutral asphalt, so the four racers own the colour on screen. White stars, a faint brand tint on the final stretch, a checkered finish.
 - **Leaderboards:** the rank column, avatar, name and points. 1st place is amber, "you" gets the brand ring.
+
+## Characters
+
+Players are chibi characters drawn by `Chibi` (`packages/ui/src/atoms/Chibi.tsx`) from structured data (`AvatarParams` in `@hs/protocol`). No images are stored. **This is shaded 2D SVG (2.5D), not 3D:** radial lighting, rim highlights and a thin toy outline give a vinyl-figure look.
+
+- **Choices (the original set):** skin, hair colour, 8 hairstyles, 4 face shapes, 4 eyes, 3 brows, 4 noses, 4 mouths, glasses, facial hair, one extra (cap, headband, crown), head size, and the team jersey with number as the last step. There is no outfit choice: everyone wears their jersey. These are `CLASSIC` in the protocol.
+- The data model can hold more (outfits, hats, extras, personality). Those values still validate so older saved characters load, but `toClassic()` folds them back onto the original set.
+- **Jersey:** same leagues, teams, "No team" and numbers 0–99, drawn as a fitted mini uniform for each league (NBA tank, NFL shoulder pads, MLS collar) with trim, stitching, the team wordmark and a big outlined number.
+- **Reactions:** the game sets reaction faces (excited, shocked, angry, panicked, crying…) during races and results. Players don't pick these.
+- **Racers:** the four animals have a running style per lane and react to race events.
+- **Selfie:** on-phone colour, hair and facial-hair sampling; the photo is deleted. `VITE_AVATAR_SERVICE_URL` can plug in an external service later.

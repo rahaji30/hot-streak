@@ -1,10 +1,10 @@
 // Phone screens from avatars to final results. Phones are private: hand, tickets, bets.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { AvatarParams, EmoteKind, MascotId, PrivateGame, PublicGame, Risk, RoomSnapshot } from '@hs/protocol';
+import type { AvatarParams, EmoteKind, MascotId, Mood, PrivateGame, PublicGame, Risk, RoomSnapshot } from '@hs/protocol';
 import { EMOTES } from '@hs/protocol';
 import { laneVars, Avatar, Badge, Button, Caricature, Emote, Heading, Leaderboard, RaceCard, RaceTrack, SafeRiskyToggle, Text, TicketCard, TimerRing, pct } from '@hs/ui';
 import { AvatarBuilder } from '../components/AvatarBuilder';
-import { betQuestion, lineLabel, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
+import { betQuestion, lastFlipEvents, lineLabel, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
 import type { HsSocket } from '../lib/socket';
 
 export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnapshot; game: PublicGame | null; me: PrivateGame | null; playerId: string; socket: HsSocket }) {
@@ -97,7 +97,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
   } else if (phase === 'RACE' && g.race) {
     screen = (
       <div className="stack">
-        <RaceTrack mascots={g.race!.mascots} defs={g.mascots} track={g.track} backEdge={g.race!.backEdge} highlight={myMascots} compact />
+        <RaceTrack mascots={g.race!.mascots} defs={g.mascots} track={g.track} backEdge={g.race!.backEdge} highlight={myMascots} events={lastFlipEvents(g)} compact />
         <MyProjection game={g} playerId={playerId} />
         {m.liveBets.length > 0 && <MyLiveBets bets={m.liveBets} title="Your live bets" />}
         <Text tone="secondary" size="label">Your tickets</Text>
@@ -191,7 +191,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
   return (
     <div className="pgame">
       <div className="pgame__bal">
-        <Avatar name={self?.name ?? ''} seat={self?.seat} size={36} avatar={self?.avatar} />
+        <Avatar name={self?.name ?? ''} seat={self?.seat} size={44} avatar={self?.avatar} mood={myMood(g, myMascots, phase, playerId)} />
         <b>{self?.name}</b>
         <Badge tone="neutral">{g.balances[playerId] ?? 0} {(g.balances[playerId] ?? 0) === 1 ? 'point' : 'points'}</Badge>
       </div>
@@ -213,7 +213,7 @@ function AvatarStep({ socket, name, avatar }: { socket: HsSocket; name: string; 
     return (
       <div className="stack">
         <Heading level={1} size="title">Looking good</Heading>
-        <div className="builder__portrait builder__portrait--done"><Caricature a={avatar} /></div>
+        <div className="done__pic"><Caricature a={avatar} name={name} /></div>
         <Text tone="secondary">You're on the TV. The host starts race 1 when everyone's ready.</Text>
         <Button variant="secondary" onClick={() => setEditing(true)}>Change my racer</Button>
       </div>
@@ -420,4 +420,27 @@ function EmoteBar({ socket }: { socket: HsSocket }) {
       {EMOTES.map((k) => <Emote key={k} kind={k} onClick={() => send(k)} />)}
     </div>
   );
+}
+
+/** Your character's face on your phone: it reacts to what just happened to the animals you bet on. */
+function myMood(g: PublicGame, mine: MascotId[], phase: string, playerId?: string): Mood {
+  if (phase === 'PAYOUT' && g.result) {
+    const d = g.result.players.find((p) => p.playerId === playerId)?.delta ?? 0;
+    return d > 5 ? 'excited' : d > 0 ? 'overconfident' : d < 0 ? 'crying' : 'confused';
+  }
+  if (phase !== 'RACE' || !g.race || !mine.length) return phase === 'FOLD_INTERMISSION' ? 'competitive' : 'neutral';
+  const evs = lastFlipEvents(g).filter((e) => 'mascot' in e && mine.includes(e.mascot as MascotId));
+  const hitMine = lastFlipEvents(g).some((e) => e.type === 'COLLIDED' && mine.includes(e.victim));
+  const t = (k: string) => evs.find((e) => e.type === k);
+  const fin = t('FINISHED') as { place: number } | undefined;
+  if (t('DQ')) return 'crying';
+  if (fin) return fin.place === 1 ? 'excited' : fin.place <= 2 ? 'overconfident' : 'confused';
+  if (hitMine) return 'angry';
+  if (t('FELL')) return 'shocked';
+  const mv = t('MOVED') as { crawling: boolean; to: number; from: number } | undefined;
+  if (mv?.crawling) return 'exhausted';
+  if (mv && mv.to < mv.from) return 'panicked';
+  if (mv && mv.to - mv.from >= 3) return 'excited';
+  const close = g.race.mascots.some((m) => mine.includes(m.id) && m.status === 'racing' && m.pos >= g.track.finalStretchFrom);
+  return close ? 'panicked' : 'neutral';
 }

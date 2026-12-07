@@ -1,12 +1,13 @@
 // Phone avatar builder: the character stays in view at the top; one feature per step
 // underneath, swipe left/right (or Back/Next) between steps.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  ACCESSORIES, BROWS, EYES, FACE_SHAPES, FACIAL_HAIR, GLASSES, HAIR_STYLES, MOUTHS, NOSES,
-  randomAvatar, type AvatarParams,
-} from '@hs/protocol';
+import { CLASSIC, cleanAvatar, randomAvatar, toClassic, type AvatarParams } from '@hs/protocol';
 import { Button, Caricature, Chip } from '@hs/ui';
-import { sampleSelfie } from '../lib/selfie';
+import { transformSelfie } from '../lib/selfie';
+import { store } from '../lib/socket';
+
+const { accessory: ACCESSORIES, brows: BROWS, eyes: EYES, faceShape: FACE_SHAPES, facialHair: FACIAL_HAIR, glasses: GLASSES, hairStyle: HAIR_STYLES, mouth: MOUTHS, nose: NOSES } = CLASSIC;
+const LAST_KEY = 'hs:lastAvatar';
 import { LEAGUES, TEAMS } from '../lib/teams';
 
 const SKIN_SWATCHES = ['#f6d3b3', '#eab98f', '#d29a6c', '#b77b4f', '#8d5a36', '#5e3a22', '#3f2716'];
@@ -21,13 +22,18 @@ const LABELS: Record<string, string> = {
 const label = (v: string) => LABELS[v] ?? v;
 
 export function AvatarBuilder({ name, initial, onSave, saving }: { name: string; initial?: AvatarParams | null; onSave: (a: AvatarParams) => void; saving?: boolean }) {
-  const [a, setA] = useState<AvatarParams>(() => initial ?? { ...randomAvatar(Math.random, name), exaggerate: 0.45 });
+  const [a, setA] = useState<AvatarParams>(() => toClassic(cleanAvatar(initial) ?? cleanAvatar(store.get(LAST_KEY)) ?? { ...randomAvatar(Math.random, name), exaggerate: 0.45 }));
   const [note, setNote] = useState<string | null>(null);
   const [league, setLeague] = useState<(typeof LEAGUES)[number]>(initial?.jersey.league && initial.jersey.league !== 'NONE' ? initial.jersey.league : 'NFL');
   const fileRef = useRef<HTMLInputElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(initial ? 1 : 0);
-  const set = <K extends keyof AvatarParams>(k: K, v: AvatarParams[K]) => setA((x) => ({ ...x, [k]: v }));
+  // The one "Extras" slot drives the hat the chibi wears.
+  const set = <K extends keyof AvatarParams>(k: K, v: AvatarParams[K]) => setA((x) => ({ ...x, [k]: v, ...(k === 'accessory' ? { headwear: v as AvatarParams['headwear'] } : {}) }));
+  const save = (x: AvatarParams) => {
+    store.set(LAST_KEY, x);
+    onSave(x);
+  };
 
   const chips = <T extends string>(list: readonly T[], value: T, key: keyof AvatarParams) => (
     <div className="step__opts">
@@ -51,8 +57,8 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
     if (!file) return;
     setNote('Reading your colors…');
     try {
-      const { skin, hair, bald } = await sampleSelfie(file);
-      setA((x) => ({ ...x, skin, hair, hairStyle: bald ? 'bald' : x.hairStyle === 'bald' ? 'short' : x.hairStyle }));
+      const { patch } = await transformSelfie(file);
+      setA((x) => toClassic({ ...x, ...patch, hairStyle: patch.hairStyle ?? (x.hairStyle === 'bald' ? 'short' : x.hairStyle) }));
       setNote('Got your colors. The photo is already deleted; only the cartoon is kept.');
     } catch {
       setNote("Couldn't read that photo. Pick your colors in the next steps.");
@@ -212,11 +218,11 @@ export function AvatarBuilder({ name, initial, onSave, saving }: { name: string;
         {step < last ? (
           <Button onClick={next}>Next</Button>
         ) : (
-          <Button loading={saving} onClick={() => onSave(a)}>Save my racer</Button>
+          <Button loading={saving} onClick={() => save(a)}>Save my racer</Button>
         )}
       </div>
       {step < last && step > 0 && (
-        <button className="builder2__done" onClick={() => onSave(a)}>I'm happy, save it</button>
+        <button className="builder2__done" onClick={() => save(a)}>I'm happy, save it</button>
       )}
     </div>
   );
