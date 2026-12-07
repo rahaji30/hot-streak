@@ -6,6 +6,8 @@ A digital, family-game-night version of the Hot Streak racing game. One screen (
 
 ---
 
+See [docs/design-system.md](docs/design-system.md) for colours, type, strokes and component rules.
+
 ## Play it at home (one laptop + everyone's phones)
 
 **One-time setup on the laptop:**

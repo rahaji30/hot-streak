@@ -5,8 +5,18 @@ import type { AvatarParams, CardView, EmoteMessage, MascotDef, MascotId, MascotS
 import { Avatar, Caricature, cx, PointValue } from '../atoms/index';
 
 const laneVar = (color: string) => `var(--hs-racer-${color})`;
-export const mascotColor = (mascots: MascotDef[], id: MascotId | 'multi') =>
-  id === 'multi' ? 'var(--hs-status-win)' : laneVar(mascots.find((m) => m.id === id)?.color ?? 'lane-1');
+const laneOf = (mascots: MascotDef[], id: MascotId | 'multi') => (id === 'multi' ? 'multi' : mascots.find((m) => m.id === id)?.color ?? 'lane-1');
+export const mascotColor = (mascots: MascotDef[], id: MascotId | 'multi') => laneVar(laneOf(mascots, id));
+/** CSS variables for one mascot's colour family: identity fill, readable text, stroke, tinted surface, deep surface. */
+export const laneVars = (lane: string) =>
+  ({
+    ['--mascot' as string]: `var(--hs-racer-${lane})`,
+    ['--mascot-text' as string]: `var(--hs-racer-${lane}-text)`,
+    ['--mascot-line' as string]: `var(--hs-racer-${lane}-line)`,
+    ['--mascot-tint' as string]: `var(--hs-racer-${lane}-tint)`,
+    ['--mascot-deep' as string]: `var(--hs-racer-${lane}-deep)`,
+  }) as CSSProperties;
+export const mascotVars = (mascots: MascotDef[], id: MascotId | 'multi') => laneVars(laneOf(mascots, id));
 const ordinal = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
 export const pct = (p?: number) => (p === undefined ? '' : `${Math.round(p * 100)}%`);
 
@@ -32,7 +42,7 @@ export function RaceCard({ card, mascots, size = 'md', faceDown, flipKey, select
       {card.starter && <span className="hs-card__tag">Starter</span>}
     </>
   );
-  const style = { ['--card' as string]: card && !faceDown ? mascotColor(mascots, card.owner) : 'var(--hs-border-strong)' } as CSSProperties;
+  const style = card && !faceDown ? mascotVars(mascots, card.owner) : undefined;
   const cls = cx('hs-card', `hs-card--${size}`, (!card || faceDown) && 'is-down', selected && 'is-selected', dim && 'is-dim', onClick && 'is-button');
   return onClick ? (
     <button key={flipKey} className={cls} style={style} onClick={onClick} aria-pressed={selected}>
@@ -62,7 +72,7 @@ export function TicketCard({ t, mascots, owner, onPick, highlight, scale = 'phon
   children?: ReactNode;
 }) {
   const def = t.kind === 'mascot' ? mascots.find((m) => m.id === t.mascot) : undefined;
-  const color = t.kind === 'mascot' ? mascotColor(mascots, t.mascot!) : 'var(--hs-bet-side)';
+
   const title = t.kind === 'mascot' ? def?.name : t.text;
   const sub = t.kind === 'mascot' ? `${t.stack![0].toUpperCase()}${t.stack!.slice(1)} ticket` : 'Side bet';
   const cols = t.kind === 'mascot' ? ['1st', '2nd', '3rd', '4th'] : ['Happens', "Doesn't"];
@@ -113,7 +123,7 @@ export function TicketCard({ t, mascots, owner, onPick, highlight, scale = 'phon
     </>
   );
   const cls = cx('hs-ticket', `hs-ticket--${scale}`, owner && 'is-owned', highlight && 'is-highlight', onPick && 'is-button');
-  const style = { ['--ticket' as string]: color } as CSSProperties;
+  const style = t.kind === 'mascot' ? mascotVars(mascots, t.mascot!) : laneVars('multi');
   return onPick ? (
     <button className={cls} style={style} onClick={onPick}>{content}</button>
   ) : (
@@ -182,7 +192,7 @@ export function RaceTrack({ mascots, defs, track, backEdge, suited, players, hig
           <div
             key={m.id}
             className={cx('hs-mascot', m.fallen && 'is-fallen', m.facing === -1 && 'is-turned', m.status === 'dq' && 'is-dq', m.status === 'finished' && 'is-finished', highlight?.includes(m.id) && 'is-mine')}
-            style={{ left: `${left}%`, top: `${top}%`, ['--mascot' as string]: laneVar(def.color) } as CSSProperties}
+            style={{ left: `${left}%`, top: `${top}%`, ...laneVars(def.color) } as CSSProperties}
             aria-label={`${def.name}${m.status === 'dq' ? ', disqualified' : m.status === 'finished' ? `, finished ${ordinal(m.place!)}` : ''}`}
           >
             <span className="hs-mascot__body">

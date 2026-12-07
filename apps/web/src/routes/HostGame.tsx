@@ -1,8 +1,8 @@
 // TV screens from avatars to final results. Everyone watches this; phones are the controllers.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { EmoteMessage, MascotId, MascotState, PublicGame, RaceEvent, RoomSnapshot } from '@hs/protocol';
-import { Avatar, Badge, Button, Caricature, EmoteBurst, Heading, Leaderboard, RaceCard, RaceTrack, Text, TicketCard, TimerRing, mascotColor, pct, useEmoteQueue } from '@hs/ui';
-import { commentary, lastFlipEvents, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
+import { Avatar, Badge, Button, Caricature, EmoteBurst, Heading, Leaderboard, RaceCard, RaceTrack, Text, TicketCard, TimerRing, mascotVars, pct, useEmoteQueue } from '@hs/ui';
+import { commentary, lastFlipEvents, mName, ordinal, signed, useCountdown, usePlayers, lineLabel } from '../lib/gameUi';
 import { play, setSound, soundOn } from '../lib/sound';
 import { useConfirm } from '../lib/confirm';
 import type { HsSocket } from '../lib/socket';
@@ -232,7 +232,7 @@ function SpeedToggle({ game, socket }: { game: PublicGame; socket: HsSocket }) {
 function MascotBadge({ game, id, big }: { game: PublicGame; id: MascotId; players?: Players; big?: boolean }) {
   const def = game.mascots.find((m) => m.id === id);
   return (
-    <span className={`mbadge${big ? ' mbadge--big' : ''}`} style={{ ['--mascot' as string]: mascotColor(game.mascots, id) } as CSSProperties}>
+    <span className={`mbadge${big ? ' mbadge--big' : ''}`} style={mascotVars(game.mascots, id)}>
       <span className="mbadge__face"><span className="mbadge__emoji">{def?.emoji}</span></span>
       <span className="mbadge__text">
         <b>{mName(game, id)}</b>
@@ -389,6 +389,7 @@ function RaceView({ game, players, secs }: { game: PublicGame; players: Players;
       {live && (
         <div className="fold" role="dialog" aria-label="Live betting">
           <div className="fold__head">
+            <span className="fold__live">LIVE BETTING</span>
             <Heading level={2} scale="tv" size="title">The track folds! Live bets are open</Heading>
             <Text scale="tv" tone="secondary">High risk, low reward. Bet on your phone. {secs !== null ? `${secs} seconds left.` : ''}</Text>
           </div>
@@ -449,7 +450,7 @@ function Positions({ game, mascots }: { game: PublicGame; mascots: MascotState[]
   return (
     <ol className="race__pos">
       {order.map((m) => (
-        <li key={m.id} style={{ ['--mascot' as string]: mascotColor(game.mascots, m.id) } as CSSProperties}>
+        <li key={m.id} style={mascotVars(game.mascots, m.id)}>
           <span className="race__emoji">{game.mascots.find((d) => d.id === m.id)?.emoji}</span>
           <b>{mName(game, m.id)}</b>
           <span>
@@ -474,7 +475,7 @@ function Payout({ game, players }: { game: PublicGame; players: Players }) {
           <ol className="podium">
             {r.standings.map((s) => (
               <li key={s.mascot} className={`podium__p${s.place}`}>
-                <span className="podium__place">{ordinal(s.place)}{s.status === 'dq' ? ' (DQ)' : ''}</span>
+                <span className="podium__place">{ordinal(s.place)}{s.status === 'dq' && <small>DQ</small>}</span>
                 <MascotBadge game={game} id={s.mascot} players={players} />
               </li>
             ))}
@@ -494,12 +495,36 @@ function Payout({ game, players }: { game: PublicGame; players: Players }) {
             avatar: players[p.playerId]?.avatar,
             balance: p.balanceAfter,
             delta: p.delta,
-            note: p.lines.map((l) => `${l.label.replace(/ \(.*?ticket\)/, '')}: ${signed(l.amount)}`).join(' • '),
+            note: (
+              <PayLines lines={p.lines} />
+            ),
           }))}
         />
       </div>
       {replay && game.race && <Replay game={game} players={players} onClose={() => setReplay(false)} />}
     </section>
+  );
+}
+
+/** One chip per ticket, plus a single chip summing every live bet (count + total) so rows stay scannable. */
+function PayLines({ lines }: { lines: { label: string; amount: number }[] }) {
+  const live = lines.filter((l) => l.label.startsWith('Live: '));
+  const rest = lines.filter((l) => !l.label.startsWith('Live: '));
+  const liveTotal = live.reduce((t, l) => t + l.amount, 0);
+  const tone = (n: number) => (n > 0 ? 'is-win' : n < 0 ? 'is-loss' : '');
+  return (
+    <span className="paylines">
+      {rest.map((l, i) => (
+        <span key={i} className="payline">
+          {lineLabel(l.label)} <b className={tone(l.amount)}>{signed(l.amount)}</b>
+        </span>
+      ))}
+      {live.length > 0 && (
+        <span className="payline">
+          {live.length === 1 ? '1 live bet' : `${live.length} live bets`} <b className={tone(liveTotal)}>{signed(liveTotal)}</b>
+        </span>
+      )}
+    </span>
   );
 }
 

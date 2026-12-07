@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AvatarParams, EmoteKind, MascotId, PrivateGame, PublicGame, Risk, RoomSnapshot } from '@hs/protocol';
 import { EMOTES } from '@hs/protocol';
-import { Avatar, Badge, Button, Caricature, Emote, Heading, Leaderboard, RaceCard, RaceTrack, SafeRiskyToggle, Text, TicketCard, TimerRing, pct } from '@hs/ui';
+import { laneVars, Avatar, Badge, Button, Caricature, Emote, Heading, Leaderboard, RaceCard, RaceTrack, SafeRiskyToggle, Text, TicketCard, TimerRing, pct } from '@hs/ui';
 import { AvatarBuilder } from '../components/AvatarBuilder';
-import { mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
+import { betQuestion, lineLabel, mName, ordinal, signed, useCountdown, usePlayers } from '../lib/gameUi';
 import type { HsSocket } from '../lib/socket';
 
 export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnapshot; game: PublicGame | null; me: PrivateGame | null; playerId: string; socket: HsSocket }) {
@@ -125,7 +125,7 @@ export function PlayGame({ room, game, me, playerId, socket }: { room: RoomSnaps
         <ul className="lines">
           {mine?.lines.map((l, i) => (
             <li key={i}>
-              <span>{l.label}<small>{l.detail}</small></span>
+              <span>{lineLabel(l.label)}<small>{l.detail}</small></span>
               <b className={l.amount > 0 ? 'is-win' : l.amount < 0 ? 'is-loss' : ''}>{signed(l.amount)}</b>
             </li>
           ))}
@@ -291,7 +291,7 @@ function CardPick({ game, me, socket, timer, onAck }: { game: PublicGame; me: Pr
       </div>
       <ul className="oddslist">
         {game.mascots.map((x) => (
-          <li key={x.id} style={{ ['--mascot' as string]: `var(--hs-racer-${x.color})` } as CSSProperties}>
+          <li key={x.id} style={laneVars(x.color)}>
             <span className="oddslist__emoji">{x.emoji}</span>
             <b>{x.name}</b>
             <span>{pct(game.odds?.win[x.id])} to win</span>
@@ -333,7 +333,7 @@ function MyLiveBets({ bets, title }: { bets: PrivateGame['liveBets']; title: str
         {bets.map((b, i) => (
           <li key={`${b.marketId}-${i}`}>
             <span className={`mylive__side is-${b.side}`}>{b.side === 'yes' ? 'Yes' : 'No'}</span>
-            <span className="mylive__q">{b.question}?</span>
+            <span className="mylive__q">{betQuestion(b.question)}?</span>
             <span className="mylive__amt"><b>+{liveWin(b)}</b><small>risk {b.stake}</small></span>
           </li>
         ))}
