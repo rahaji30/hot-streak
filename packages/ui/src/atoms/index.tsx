@@ -1,9 +1,9 @@
 // Atoms. Every style comes from semantic tokens (--hs-*) via ui.css.
 import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import QR from 'qrcode';
-import type { AvatarParams } from '@hs/protocol';
-import { Caricature } from './Caricature';
-export { Caricature };
+import type { AvatarParams, Mood } from '@hs/protocol';
+import { Caricature, Chibi, PERSONALITY_FACE } from './Chibi';
+export { Caricature, Chibi, PERSONALITY_FACE };
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -77,15 +77,17 @@ export function Chip({ selected, className, ...rest }: ButtonHTMLAttributes<HTML
 
 // ---------- Avatar ----------
 // Phase 1: initials on a seat-colored jersey disc. Phase 2 swaps in the caricature SVG via `src`.
-export function Avatar({ name, seat = 0, size = 56, src, away, className, avatar }: {
+export function Avatar({ name, seat = 0, size = 56, src, away, className, avatar, mood }: {
   name: string;
   seat?: number;
   size?: number;
   src?: string;
   away?: boolean;
   className?: string;
-  /** Caricature parameters (Phase 2). Falls back to initials. */
+  /** Character parameters. Falls back to initials. */
   avatar?: AvatarParams | null;
+  /** Reaction face (race events, results). */
+  mood?: Mood;
 }) {
   // First letter/number of the first two words; emoji and symbols are skipped.
   const initials = name
@@ -101,7 +103,7 @@ export function Avatar({ name, seat = 0, size = 56, src, away, className, avatar
       style={{ width: size, height: size, ['--seat' as string]: `var(--hs-player-seat-${(seat % 8) + 1})`, fontSize: size * 0.4 }}
       aria-hidden="true"
     >
-      {avatar ? <Caricature a={avatar} crop="head" /> : src ? <img src={src} alt="" /> : initials || '?'}
+      {avatar ? <Chibi a={avatar} crop="head" mood={mood} animate={size >= 40 ? 'blink' : false} /> : src ? <img src={src} alt="" /> : initials || '?'}
     </span>
   );
 }

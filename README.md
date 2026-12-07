@@ -6,7 +6,7 @@ A digital, family-game-night version of the Hot Streak racing game. One screen (
 
 ---
 
-See [docs/design-system.md](docs/design-system.md) for colours, type, strokes and component rules.
+See [docs/design-system.md](docs/design-system.md) for colours, type, strokes, component rules and the chibi character system. Optional: `VITE_AVATAR_SERVICE_URL` connects an external selfie-to-character service (the default runs on the phone and uploads nothing).
 
 ## Play it at home (one laptop + everyone's phones)
 

@@ -33,15 +33,30 @@ export const MIN_PLAYERS = 2;
 export const NAME_MAX = 14;
 
 // ---------------- Avatars ----------------
-export const HAIR_STYLES = ['short', 'buzz', 'curly', 'long', 'bun', 'spiky', 'afro', 'bald'] as const;
-export const FACE_SHAPES = ['round', 'oval', 'square', 'long'] as const;
-export const EYES = ['dots', 'happy', 'wide', 'sleepy'] as const;
-export const BROWS = ['flat', 'raised', 'angry'] as const;
-export const MOUTHS = ['grin', 'smile', 'smirk', 'open'] as const;
-export const NOSES = ['button', 'long', 'wide'] as const;
-export const GLASSES = ['none', 'round', 'square', 'shades'] as const;
-export const FACIAL_HAIR = ['none', 'stache', 'beard', 'goatee'] as const;
+// Chibi characters are stored as structured data (never images). Every list below is append-only:
+// older values keep working, so saved characters from earlier versions still load.
+export const HAIR_STYLES = ['short', 'buzz', 'curly', 'long', 'bun', 'spiky', 'afro', 'bald', 'braids', 'messy', 'mullet', 'mohawk', 'pigtails', 'bowl', 'pompadour', 'wild'] as const;
+export const FACE_SHAPES = ['round', 'oval', 'square', 'long', 'heart', 'bean'] as const;
+export const EYES = ['dots', 'happy', 'wide', 'sleepy', 'anime', 'lashes', 'wink', 'side', 'tiny', 'star', 'dizzy', 'cry'] as const;
+export const BROWS = ['flat', 'raised', 'angry', 'worried', 'bushy', 'unibrow', 'none'] as const;
+export const MOUTHS = ['grin', 'smile', 'smirk', 'open', 'flat', 'tongue', 'teeth', 'buck', 'frown', 'cat', 'huge', 'wobbly', 'o'] as const;
+export const NOSES = ['button', 'long', 'wide', 'pointy', 'tiny', 'clown'] as const;
+export const GLASSES = ['none', 'round', 'square', 'shades', 'tiny', 'huge', 'star', 'monocle'] as const;
+export const FACIAL_HAIR = ['none', 'stache', 'beard', 'goatee', 'stubble', 'handlebar', 'chops', 'fake'] as const;
+/** Legacy single accessory slot (v1). New characters use `headwear` + `extras`; kept so old data still validates. */
 export const ACCESSORIES = ['none', 'cap', 'headband', 'crown'] as const;
+export const OUTFITS = ['jersey', 'hoodie', 'tracksuit', 'tee', 'suit', 'overalls', 'bigsuit', 'superhero', 'banana', 'chicken', 'dino', 'hotdog', 'mascot'] as const;
+export const HEADWEAR = ['none', 'cap', 'backcap', 'beanie', 'headband', 'cowboy', 'crown', 'viking', 'wizard', 'catears', 'bunnyears', 'cone', 'tophat', 'propeller', 'chef', 'party'] as const;
+export const EXTRAS = ['chain', 'goldchain', 'earrings', 'headphones', 'backpack', 'necklace', 'medal', 'whistle', 'cape', 'arms', 'plunger', 'foamfinger', 'scarf'] as const;
+export const BUILDS = ['slim', 'regular', 'round'] as const;
+export const LEGS = ['normal', 'tiny', 'long'] as const;
+export const SHOES = ['sneakers', 'huge', 'boots', 'socks'] as const;
+/** Personality: the character's default idle animation and the face it pulls when picked. */
+export const PERSONALITIES = ['chill', 'overconfident', 'competitive', 'excited', 'smug', 'confused', 'sleepy', 'nervous', 'hothead', 'clueless'] as const;
+/** Temporary faces the game puts on a character in response to race events. */
+export const MOODS = ['neutral', 'excited', 'shocked', 'angry', 'panicked', 'crying', 'smug', 'confused', 'sleepy', 'exhausted', 'ko', 'overconfident', 'competitive', 'clueless'] as const;
+export type Mood = (typeof MOODS)[number];
+export const MAX_EXTRAS = 4;
 
 export interface Jersey {
   league: 'NFL' | 'NBA' | 'MLS' | 'NONE';
@@ -63,10 +78,27 @@ export interface AvatarParams {
   nose: (typeof NOSES)[number];
   glasses: (typeof GLASSES)[number];
   facialHair: (typeof FACIAL_HAIR)[number];
+  /** Legacy (v1). Mapped onto `headwear` when a v1 character is loaded. */
   accessory: (typeof ACCESSORIES)[number];
-  /** 0–1: how much the caricature exaggerates (bigger head, features). */
+  /** Head size: 0 = modest chibi, 1 = big head, up to 1.5 = ridiculous. */
   exaggerate: number;
+  /** The sports jersey. Unchanged from v1: worn when `outfit` is 'jersey' (the default). */
   jersey: Jersey;
+  // ---- v2 chibi fields (all optional on the wire; cleanAvatar fills defaults) ----
+  eyeColor: string;
+  /** 0–1 */
+  eyeSize: number;
+  freckles: boolean;
+  blush: boolean;
+  outfit: (typeof OUTFITS)[number];
+  /** Main colour for non-jersey outfits. */
+  outfitColor: string;
+  headwear: (typeof HEADWEAR)[number];
+  extras: (typeof EXTRAS)[number][];
+  build: (typeof BUILDS)[number];
+  legs: (typeof LEGS)[number];
+  shoes: (typeof SHOES)[number];
+  personality: (typeof PERSONALITIES)[number];
 }
 
 export interface PublicPlayer {
@@ -291,7 +323,7 @@ export function cleanAvatar(raw: unknown): AvatarParams | null {
     glasses: oneOf(GLASSES, a.glasses, 'none'),
     facialHair: oneOf(FACIAL_HAIR, a.facialHair, 'none'),
     accessory: oneOf(ACCESSORIES, a.accessory, 'none'),
-    exaggerate: Math.max(0, Math.min(1, Number(a.exaggerate) || 0.4)),
+    exaggerate: Math.max(0, Math.min(1.5, Number.isFinite(Number(a.exaggerate)) && a.exaggerate !== null && a.exaggerate !== '' ? Number(a.exaggerate) : 0.4)),
     jersey: {
       league: oneOf(['NFL', 'NBA', 'MLS', 'NONE'] as const, j.league, 'NONE'),
       abbr: String(j.abbr ?? '').replace(/[^A-Za-z0-9 .&'-]/g, '').slice(0, 14),
@@ -299,30 +331,108 @@ export function cleanAvatar(raw: unknown): AvatarParams | null {
       secondary: color(j.secondary, '#fffaf0'),
       number: Math.max(0, Math.min(99, Math.floor(Number(j.number) || 0))),
     },
+    eyeColor: color(a.eyeColor, '#4a3426'),
+    eyeSize: Math.max(0, Math.min(1, Number.isFinite(Number(a.eyeSize)) && a.eyeSize !== null ? Number(a.eyeSize) : 0.5)),
+    freckles: a.freckles === true,
+    blush: a.blush === undefined ? true : a.blush === true,
+    outfit: oneOf(OUTFITS, a.outfit, 'jersey'),
+    outfitColor: color(a.outfitColor, '#6d5bd0'),
+    // v1 characters had one accessory slot; carry it over as headwear.
+    headwear: oneOf(HEADWEAR, a.headwear, oneOf(HEADWEAR, a.accessory, 'none')),
+    extras: Array.isArray(a.extras) ? [...new Set(a.extras.filter((x): x is (typeof EXTRAS)[number] => (EXTRAS as readonly unknown[]).includes(x)))].slice(0, MAX_EXTRAS) : [],
+    build: oneOf(BUILDS, a.build, 'regular'),
+    legs: oneOf(LEGS, a.legs, 'normal'),
+    shoes: oneOf(SHOES, a.shoes, 'sneakers'),
+    personality: oneOf(PERSONALITIES, a.personality, 'chill'),
   };
 }
 
-const SKINS = ['#f6d3b3', '#eab98f', '#d29a6c', '#b77b4f', '#8d5a36', '#5e3a22', '#3f2716'];
-const HAIRS = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#e9e0cf', '#8a8a8a', '#b5332a'];
+export const SKIN_TONES = ['#fbe0c8', '#f6d3b3', '#eab98f', '#d29a6c', '#b77b4f', '#8d5a36', '#6b4429', '#4a2e1b'];
+export const HAIR_COLORS = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#f1e2b8', '#8a8a8a', '#e9e9ef', '#b5332a', '#ff7a2f', '#3b6fd8', '#d63aa0', '#36c97a', '#8f5cf0'];
+export const EYE_COLORS = ['#4a3426', '#2a1b12', '#3f7fd4', '#4f9a5a', '#7a8a96', '#a5762f', '#8f5cf0', '#d63a6a'];
+export const OUTFIT_COLORS = ['#6d5bd0', '#2a63c9', '#20a86a', '#d23a7c', '#e0c92f', '#f07a2a', '#d64545', '#2b2b31', '#e9e9ef', '#7a5a3a'];
+const NATURAL_HAIR = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#8a8a8a', '#e9e9ef', '#b5332a'];
 const JERSEY_COLORS: [string, string][] = [['#d32f2f', '#ffffff'], ['#1565c0', '#ffd54f'], ['#2e7d32', '#ffffff'], ['#6a1b9a', '#ffc107'], ['#ef6c00', '#1a237e'], ['#212121', '#ff5252']];
 
-/** A random avatar (bots, and anyone who skips the avatar step). */
+/** Goofy items, grouped by the slot each one fills (used by "Make me goofy" and the Goofy tab). */
+export const GOOFY = {
+  outfit: ['bigsuit', 'banana', 'chicken', 'dino', 'hotdog', 'mascot', 'superhero'],
+  headwear: ['cone', 'propeller', 'viking', 'wizard', 'party', 'chef'],
+  glasses: ['tiny', 'huge', 'star', 'monocle'],
+  hairStyle: ['mullet', 'wild', 'mohawk', 'bowl', 'pigtails'],
+  eyes: ['dizzy', 'tiny', 'side', 'cry', 'wide', 'star'],
+  brows: ['unibrow', 'bushy'],
+  mouth: ['teeth', 'buck', 'tongue', 'huge', 'wobbly'],
+  nose: ['clown', 'long'],
+  facialHair: ['fake', 'handlebar', 'chops'],
+  extras: ['arms', 'plunger', 'goldchain', 'foamfinger', 'cape'],
+  personality: ['confused', 'clueless', 'nervous', 'hothead', 'overconfident'],
+} as const;
+
+function pickFrom(rand: () => number) {
+  return <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
+}
+
+/** A random character (bots, "Randomize", anyone who skips the avatar step). Mostly normal, sometimes a little odd. */
 export function randomAvatar(rand: () => number = Math.random, label = ''): AvatarParams {
-  const pickOne = <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
-  const [primary, secondary] = pickOne(JERSEY_COLORS);
+  const pick = pickFrom(rand);
+  const [primary, secondary] = pick(JERSEY_COLORS);
+  const chance = (p: number) => rand() < p;
+  const extras = EXTRAS.filter((x) => !['arms', 'plunger', 'goldchain', 'foamfinger', 'cape'].includes(x) && chance(0.08)).slice(0, 2);
   return {
-    skin: pickOne(SKINS),
-    hair: pickOne(HAIRS),
-    hairStyle: pickOne(HAIR_STYLES),
-    faceShape: pickOne(FACE_SHAPES),
-    eyes: pickOne(EYES),
-    brows: pickOne(BROWS),
-    mouth: pickOne(MOUTHS),
-    nose: pickOne(NOSES),
-    glasses: rand() < 0.3 ? pickOne(GLASSES.slice(1)) : 'none',
-    facialHair: rand() < 0.3 ? pickOne(FACIAL_HAIR.slice(1)) : 'none',
-    accessory: rand() < 0.3 ? pickOne(ACCESSORIES.slice(1)) : 'none',
-    exaggerate: 0.3 + rand() * 0.5,
+    skin: pick(SKIN_TONES),
+    hair: chance(0.12) ? pick(HAIR_COLORS) : pick(NATURAL_HAIR),
+    hairStyle: pick(HAIR_STYLES),
+    faceShape: pick(FACE_SHAPES),
+    eyes: pick(['anime', 'anime', 'dots', 'happy', 'lashes', 'wide', 'sleepy', 'wink', 'side'] as const),
+    brows: pick(['flat', 'raised', 'angry', 'worried', 'bushy'] as const),
+    mouth: pick(['grin', 'smile', 'smirk', 'open', 'cat', 'tongue', 'flat'] as const),
+    nose: pick(['button', 'button', 'tiny', 'wide', 'pointy', 'long'] as const),
+    glasses: chance(0.25) ? pick(['round', 'square', 'shades'] as const) : 'none',
+    facialHair: chance(0.25) ? pick(['stache', 'beard', 'goatee', 'stubble', 'chops'] as const) : 'none',
+    accessory: 'none',
+    exaggerate: 0.35 + rand() * 0.5,
     jersey: { league: 'NONE', abbr: label.slice(0, 3).toUpperCase(), primary, secondary, number: Math.floor(rand() * 99) + 1 },
+    eyeColor: pick(EYE_COLORS),
+    eyeSize: 0.3 + rand() * 0.6,
+    freckles: chance(0.25),
+    blush: chance(0.7),
+    outfit: chance(0.6) ? 'jersey' : pick(['hoodie', 'tracksuit', 'tee', 'suit', 'overalls'] as const),
+    outfitColor: pick(OUTFIT_COLORS),
+    headwear: chance(0.35) ? pick(['cap', 'backcap', 'beanie', 'headband', 'cowboy', 'catears', 'crown'] as const) : 'none',
+    extras,
+    build: pick(BUILDS),
+    legs: 'normal',
+    shoes: pick(['sneakers', 'sneakers', 'boots', 'socks'] as const),
+    personality: pick(PERSONALITIES),
+  };
+}
+
+/** "Make me goofy": keeps who you are (skin, jersey) and piles on absurd choices. */
+export function goofyAvatar(base: AvatarParams, rand: () => number = Math.random): AvatarParams {
+  const pick = pickFrom(rand);
+  const chance = (p: number) => rand() < p;
+  const extras = [...new Set([pick(GOOFY.extras), ...(chance(0.6) ? [pick(GOOFY.extras)] : []), ...(chance(0.4) ? [pick(EXTRAS)] : [])])].slice(0, MAX_EXTRAS);
+  return {
+    ...base,
+    hairStyle: chance(0.8) ? pick(GOOFY.hairStyle) : base.hairStyle,
+    hair: chance(0.4) ? pick(HAIR_COLORS) : base.hair,
+    eyes: pick(GOOFY.eyes),
+    brows: pick(GOOFY.brows),
+    mouth: pick(GOOFY.mouth),
+    nose: chance(0.5) ? pick(GOOFY.nose) : base.nose,
+    glasses: chance(0.6) ? pick(GOOFY.glasses) : 'none',
+    facialHair: chance(0.5) ? pick(GOOFY.facialHair) : base.facialHair,
+    outfit: chance(0.75) ? pick(GOOFY.outfit) : base.outfit,
+    outfitColor: pick(OUTFIT_COLORS),
+    headwear: chance(0.8) ? pick(GOOFY.headwear) : base.headwear,
+    extras,
+    exaggerate: 1.1 + rand() * 0.4,
+    eyeSize: chance(0.5) ? 0 : 1,
+    legs: pick(['tiny', 'long'] as const),
+    shoes: chance(0.6) ? 'huge' : base.shoes,
+    build: pick(BUILDS),
+    personality: pick(GOOFY.personality),
+    freckles: chance(0.5),
   };
 }

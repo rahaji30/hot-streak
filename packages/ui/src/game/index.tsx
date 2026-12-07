@@ -1,7 +1,7 @@
 // Game molecules & organisms: RaceCard, TicketCard, RaceTrack, Leaderboard, EmoteBurst.
 // Presentational only: they take data from the game view and never talk to the server.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { AvatarParams, CardView, EmoteMessage, MascotDef, MascotId, MascotState, TicketView, TrackConfig } from '@hs/protocol';
+import type { AvatarParams, CardView, EmoteMessage, MascotDef, MascotId, MascotState, Mood, RaceEvent, TicketView, TrackConfig } from '@hs/protocol';
 import { Avatar, Caricature, cx, PointValue } from '../atoms/index';
 
 const laneVar = (color: string) => `var(--hs-racer-${color})`;
@@ -134,7 +134,31 @@ export function TicketCard({ t, mascots, owner, onPick, highlight, scale = 'phon
 // ---------- RaceTrack ----------
 export interface TrackPlayer { name: string; seat: number; avatar?: AvatarParams | null }
 
-export function RaceTrack({ mascots, defs, track, backEdge, suited, players, highlight, compact }: {
+/** What a racer is doing this flip, read from the race log: drives its animation and reaction bubble. */
+function reactionFor(id: MascotId, events: RaceEvent[] | undefined): { act: string; bubble: string } | null {
+  if (!events?.length) return null;
+  const mine = events.filter((e) => 'mascot' in e && e.mascot === id);
+  const hit = events.find((e) => e.type === 'COLLIDED' && e.victim === id);
+  const has = (t: RaceEvent['type']) => mine.find((e) => e.type === t);
+  const fin = has('FINISHED') as Extract<RaceEvent, { type: 'FINISHED' }> | undefined;
+  if (has('DQ')) return { act: 'act-dq', bubble: '❌' };
+  if (fin) return { act: 'act-celebrate', bubble: fin.place === 1 ? '🏆' : '🎉' };
+  const fell = has('FELL') as Extract<RaceEvent, { type: 'FELL' }> | undefined;
+  if (fell || hit) return { act: 'act-fall', bubble: fell?.byCollision || hit ? '💥' : '😵' };
+  if (has('COLLIDED')) return { act: 'act-hop', bubble: '😤' };
+  if (has('RECOVERED')) return { act: 'act-recover', bubble: '✨' };
+  if (has('TURNED')) return { act: 'act-turn', bubble: '❓' };
+  const mv = has('MOVED') as Extract<RaceEvent, { type: 'MOVED' }> | undefined;
+  if (mv) {
+    if (mv.crawling) return { act: 'act-crawl', bubble: '😮‍💨' };
+    if (mv.to < mv.from) return { act: 'act-hop', bubble: '😬' };
+    return { act: 'act-hop', bubble: mv.to - mv.from >= 3 ? '💨' : '' };
+  }
+  if (has('SWERVED')) return { act: 'act-hop', bubble: '' };
+  return null;
+}
+
+export function RaceTrack({ mascots, defs, track, backEdge, suited, players, highlight, compact, events }: {
   mascots: MascotState[];
   defs: MascotDef[];
   track: TrackConfig;
@@ -144,7 +168,10 @@ export function RaceTrack({ mascots, defs, track, backEdge, suited, players, hig
   /** Mascot ids to draw attention to (e.g. the phone's own bets). */
   highlight?: MascotId[];
   compact?: boolean;
+  /** Events of the latest flip: racers react (hop, fall, celebrate…) and show a bubble. */
+  events?: RaceEvent[];
 }) {
+  const flipKey = events?.[0]?.flip ?? 0;
   const cols = track.finishSpace + 1; // spaces 0..finish-1 plus the finish zone
   const colW = 100 / cols;
   return (
@@ -188,18 +215,22 @@ export function RaceTrack({ mascots, defs, track, backEdge, suited, players, hig
         const p = pid ? players?.[pid] : undefined;
         const left = (Math.min(m.pos, track.finishSpace) + 0.5) * colW;
         const top = ((m.lane + 0.5) / track.lanes) * 100;
+        const r = reactionFor(m.id, events);
         return (
           <div
             key={m.id}
-            className={cx('hs-mascot', m.fallen && 'is-fallen', m.facing === -1 && 'is-turned', m.status === 'dq' && 'is-dq', m.status === 'finished' && 'is-finished', highlight?.includes(m.id) && 'is-mine')}
+            className={cx('hs-mascot', `run-${def.color}`, m.status === 'racing' && !m.fallen && 'is-running', m.fallen && 'is-fallen', m.facing === -1 && 'is-turned', m.status === 'dq' && 'is-dq', m.status === 'finished' && 'is-finished', highlight?.includes(m.id) && 'is-mine')}
             style={{ left: `${left}%`, top: `${top}%`, ...laneVars(def.color) } as CSSProperties}
             aria-label={`${def.name}${m.status === 'dq' ? ', disqualified' : m.status === 'finished' ? `, finished ${ordinal(m.place!)}` : ''}`}
           >
-            <span className="hs-mascot__body">
-              <span className="hs-mascot__ears" />
-              <span className="hs-mascot__face">
-                {def.emoji ? <span className="hs-mascot__emoji">{def.emoji}</span> : p?.avatar ? <Caricature a={p.avatar} crop="head" /> : <span className="hs-mascot__eyes" />}
+            <span key={`${flipKey}-${r?.act ?? ''}`} className={cx('hs-mascot__actor', r?.act)}>
+              <span className="hs-mascot__body">
+                <span className="hs-mascot__ears" />
+                <span className="hs-mascot__face">
+                  {def.emoji ? <span className="hs-mascot__emoji">{def.emoji}</span> : p?.avatar ? <Caricature a={p.avatar} crop="head" /> : <span className="hs-mascot__eyes" />}
+                </span>
               </span>
+              {r?.bubble && !compact && <span className="hs-mascot__bubble" aria-hidden="true">{r.bubble}</span>}
             </span>
             {!compact && <span className="hs-mascot__name">{def.name}</span>}
             {m.status === 'finished' && <span className="hs-mascot__place">{ordinal(m.place!)}</span>}
@@ -214,7 +245,7 @@ export function RaceTrack({ mascots, defs, track, backEdge, suited, players, hig
 
 // ---------- Leaderboard ----------
 export function Leaderboard({ rows, scale = 'tv', youId }: {
-  rows: { id: string; name: string; seat: number; avatar?: AvatarParams | null; balance: number; delta?: number; note?: ReactNode }[];
+  rows: { id: string; name: string; seat: number; avatar?: AvatarParams | null; balance: number; delta?: number; note?: ReactNode; mood?: Mood }[];
   scale?: 'phone' | 'tv';
   youId?: string;
 }) {
@@ -226,7 +257,7 @@ export function Leaderboard({ rows, scale = 'tv', youId }: {
         return (
           <li key={r.id} className={cx('hs-board__row', r.id === youId && 'is-you', i === 0 && 'is-leader')} style={{ ['--seat' as string]: `var(--hs-player-seat-${(r.seat % 8) + 1})` } as CSSProperties}>
             <span className="hs-board__rank">{rank}</span>
-            <Avatar name={r.name} seat={r.seat} size={scale === 'tv' ? 56 : 40} avatar={r.avatar} />
+            <Avatar name={r.name} seat={r.seat} size={scale === 'tv' ? 56 : 40} avatar={r.avatar} mood={r.mood} />
             <span className="hs-board__name">
               {r.name}
               {r.note && <span className="hs-board__note">{r.note}</span>}

@@ -8,6 +8,7 @@ import {
   cleanName,
   normalizeCode,
   randomAvatar,
+  goofyAvatar,
   type AvatarParams,
   type GamePhase,
   type JoinErrorCode,
@@ -179,7 +180,7 @@ export class RoomManager {
       connected: true,
       awaySince: null,
       isBot: true,
-      avatar: randomAvatar(Math.random, name.replace('Bot ', '')),
+      avatar: Math.random() < 0.35 ? goofyAvatar(randomAvatar(Math.random, name.replace('Bot ', ''))) : randomAvatar(Math.random, name.replace('Bot ', '')),
     };
     room.players.push(player);
     room.players.sort((a, b) => a.seat - b.seat);
