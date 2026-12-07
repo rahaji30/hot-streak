@@ -8,7 +8,7 @@ Every family is a 50–950 scale generated in OKLCH from its 500 value (`package
 
 | Family | 500 | Used for |
 |---|---|---|
-| Neutral | `#5E5E5E` (950 `#070707`) | Background (950, fading to brand-950 purple), raised surfaces (800), overlays (700), strokes (700/600), text (50 primary, 300 secondary, 400 muted) |
+| Neutral | `#5E5E5E` (950 `#070707`) | Background (950, fading to brand-950 purple), cards and panels (950 black with a soft 700 outline), overlays (700), strokes (700/600), text (50 primary, 300 secondary, 400 muted) |
 | Brand purple | `#C183EB` | Primary buttons, selection rings, focus, timers, brand mark. Used sparingly. |
 | Mascot 1, blue | `#367BE2` | Lane 1 racer |
 | Mascot 2, green | `#36E27E` | Lane 2 racer |
@@ -68,11 +68,11 @@ Every spacing value is a multiple of 4 (corner radii are their own scale, below)
 
 ## Characters
 
-Players are chibi characters drawn by `Chibi` (`packages/ui/src/atoms/Chibi.tsx`) from structured data (`AvatarParams` in `@hs/protocol`). No images are stored. **This is shaded 2D SVG (2.5D), not 3D:** radial lighting, rim highlights and a thin toy outline give a vinyl-figure look. That keeps a dozen animated characters cheap on a TV and on phones. True 3D would need modelled assets and a WebGL renderer; the data model would not need to change.
+Players are chibi characters drawn by `Chibi` (`packages/ui/src/atoms/Chibi.tsx`) from structured data (`AvatarParams` in `@hs/protocol`). No images are stored. **This is shaded 2D SVG (2.5D), not 3D:** radial lighting, rim highlights and a thin toy outline give a vinyl-figure look.
 
-- **Data:** append-only option lists. v1 characters load unchanged, and their single `accessory` becomes `headwear`. `cleanAvatar` validates everything from the wire.
-- **The jersey is unchanged in behaviour:** same leagues, same teams, same "No team", numbers 0–99, and still the default outfit. It is now drawn as a fitted mini uniform for each league (NBA tank, NFL shoulder pads, MLS collar), with trim, stitched seams, the team wordmark under the chin, and a big outlined number. The back of the jersey shows the player's name and number.
-- **Crops:** `full` (body) and `head` (avatar discs).
-- **Moods:** reaction faces set by the game (excited, shocked, angry, panicked, crying, smug, confused, sleepy, exhausted, KO…). **Personalities** set the idle animation.
-- **Racers:** the four animals have a running style per lane (eager, tired, awkward, bouncy) and react to race events with a hop, fall, crawl, celebration or a bubble.
-- **Selfie:** on-phone sampling (skin, hair colour and length, facial hair, face shape). The photo is deleted. Set `VITE_AVATAR_SERVICE_URL` to plug in an image or landmark service that returns `AvatarParams` fields (see `apps/web/src/lib/selfie.ts`).
+- **Choices (the original set):** skin, hair colour, 8 hairstyles, 4 face shapes, 4 eyes, 3 brows, 4 noses, 4 mouths, glasses, facial hair, one extra (cap, headband, crown), head size, and the team jersey with number as the last step. There is no outfit choice: everyone wears their jersey. These are `CLASSIC` in the protocol.
+- The data model can hold more (outfits, hats, extras, personality). Those values still validate so older saved characters load, but `toClassic()` folds them back onto the original set.
+- **Jersey:** same leagues, teams, "No team" and numbers 0–99, drawn as a fitted mini uniform for each league (NBA tank, NFL shoulder pads, MLS collar) with trim, stitching, the team wordmark and a big outlined number.
+- **Reactions:** the game sets reaction faces (excited, shocked, angry, panicked, crying…) during races and results. Players don't pick these.
+- **Racers:** the four animals have a running style per lane and react to race events.
+- **Selfie:** on-phone colour, hair and facial-hair sampling; the photo is deleted. `VITE_AVATAR_SERVICE_URL` can plug in an external service later.

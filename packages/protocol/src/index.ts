@@ -351,88 +351,77 @@ export const SKIN_TONES = ['#fbe0c8', '#f6d3b3', '#eab98f', '#d29a6c', '#b77b4f'
 export const HAIR_COLORS = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#f1e2b8', '#8a8a8a', '#e9e9ef', '#b5332a', '#ff7a2f', '#3b6fd8', '#d63aa0', '#36c97a', '#8f5cf0'];
 export const EYE_COLORS = ['#4a3426', '#2a1b12', '#3f7fd4', '#4f9a5a', '#7a8a96', '#a5762f', '#8f5cf0', '#d63a6a'];
 export const OUTFIT_COLORS = ['#6d5bd0', '#2a63c9', '#20a86a', '#d23a7c', '#e0c92f', '#f07a2a', '#d64545', '#2b2b31', '#e9e9ef', '#7a5a3a'];
-const NATURAL_HAIR = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#8a8a8a', '#e9e9ef', '#b5332a'];
 const JERSEY_COLORS: [string, string][] = [['#d32f2f', '#ffffff'], ['#1565c0', '#ffd54f'], ['#2e7d32', '#ffffff'], ['#6a1b9a', '#ffc107'], ['#ef6c00', '#1a237e'], ['#212121', '#ff5252']];
 
-/** Goofy items, grouped by the slot each one fills (used by "Make me goofy" and the Goofy tab). */
-export const GOOFY = {
-  outfit: ['bigsuit', 'banana', 'chicken', 'dino', 'hotdog', 'mascot', 'superhero'],
-  headwear: ['cone', 'propeller', 'viking', 'wizard', 'party', 'chef'],
-  glasses: ['tiny', 'huge', 'star', 'monocle'],
-  hairStyle: ['mullet', 'wild', 'mohawk', 'bowl', 'pigtails'],
-  eyes: ['dizzy', 'tiny', 'side', 'cry', 'wide', 'star'],
-  brows: ['unibrow', 'bushy'],
-  mouth: ['teeth', 'buck', 'tongue', 'huge', 'wobbly'],
-  nose: ['clown', 'long'],
-  facialHair: ['fake', 'handlebar', 'chops'],
-  extras: ['arms', 'plunger', 'goldchain', 'foamfinger', 'cape'],
-  personality: ['confused', 'clueless', 'nervous', 'hothead', 'overconfident'],
+/** The options players actually choose from (the original set). The longer lists above stay valid on the wire so
+ *  characters saved by any version still load, but toClassic() maps them onto this set. */
+export const CLASSIC = {
+  hairStyle: HAIR_STYLES.slice(0, 8),
+  faceShape: FACE_SHAPES.slice(0, 4),
+  eyes: EYES.slice(0, 4),
+  brows: BROWS.slice(0, 3),
+  mouth: MOUTHS.slice(0, 4),
+  nose: NOSES.slice(0, 3),
+  glasses: GLASSES.slice(0, 4),
+  facialHair: FACIAL_HAIR.slice(0, 4),
+  accessory: ACCESSORIES,
 } as const;
+const CLASSIC_SKINS = ['#f6d3b3', '#eab98f', '#d29a6c', '#b77b4f', '#8d5a36', '#5e3a22', '#3f2716'];
+const CLASSIC_HAIRS = ['#1b1410', '#3b2417', '#6b4423', '#a36b32', '#d8b26a', '#e9e0cf', '#8a8a8a', '#b5332a'];
+
+/** Fold any character onto the original option set: jersey outfit, one accessory, original face and hair choices. */
+export function toClassic(a: AvatarParams): AvatarParams {
+  const keep = <K extends keyof typeof CLASSIC>(k: K, v: string, d: (typeof CLASSIC)[K][number]) => ((CLASSIC[k] as readonly string[]).includes(v) ? v : d) as (typeof CLASSIC)[K][number];
+  const accessory = keep('accessory', a.accessory !== 'none' ? a.accessory : a.headwear, 'none');
+  return {
+    ...a,
+    hairStyle: keep('hairStyle', a.hairStyle, a.hairStyle === 'braids' || a.hairStyle === 'pigtails' || a.hairStyle === 'mullet' ? 'long' : a.hairStyle === 'wild' ? 'afro' : 'short'),
+    faceShape: keep('faceShape', a.faceShape, 'round'),
+    eyes: keep('eyes', a.eyes, 'dots'),
+    brows: keep('brows', a.brows, 'flat'),
+    mouth: keep('mouth', a.mouth, 'grin'),
+    nose: keep('nose', a.nose, 'button'),
+    glasses: keep('glasses', a.glasses, 'none'),
+    facialHair: keep('facialHair', a.facialHair, a.facialHair === 'handlebar' || a.facialHair === 'fake' ? 'stache' : a.facialHair === 'stubble' || a.facialHair === 'chops' ? 'beard' : 'none'),
+    accessory,
+    headwear: accessory,
+    exaggerate: Math.min(1, a.exaggerate),
+    outfit: 'jersey',
+    extras: [],
+    build: 'regular',
+    legs: 'normal',
+    shoes: 'sneakers',
+    personality: 'chill',
+    freckles: false,
+    eyeSize: 0.5,
+    eyeColor: '#4a3426',
+  };
+}
 
 function pickFrom(rand: () => number) {
   return <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
 }
 
-/** A random character (bots, "Randomize", anyone who skips the avatar step). Mostly normal, sometimes a little odd. */
+/** A random character (bots, "Surprise me", anyone who skips the avatar step), from the original option set. */
 export function randomAvatar(rand: () => number = Math.random, label = ''): AvatarParams {
   const pick = pickFrom(rand);
   const [primary, secondary] = pick(JERSEY_COLORS);
-  const chance = (p: number) => rand() < p;
-  const extras = EXTRAS.filter((x) => !['arms', 'plunger', 'goldchain', 'foamfinger', 'cape'].includes(x) && chance(0.08)).slice(0, 2);
-  return {
-    skin: pick(SKIN_TONES),
-    hair: chance(0.12) ? pick(HAIR_COLORS) : pick(NATURAL_HAIR),
-    hairStyle: pick(HAIR_STYLES),
-    faceShape: pick(FACE_SHAPES),
-    eyes: pick(['anime', 'anime', 'dots', 'happy', 'lashes', 'wide', 'sleepy', 'wink', 'side'] as const),
-    brows: pick(['flat', 'raised', 'angry', 'worried', 'bushy'] as const),
-    mouth: pick(['grin', 'smile', 'smirk', 'open', 'cat', 'tongue', 'flat'] as const),
-    nose: pick(['button', 'button', 'tiny', 'wide', 'pointy', 'long'] as const),
-    glasses: chance(0.25) ? pick(['round', 'square', 'shades'] as const) : 'none',
-    facialHair: chance(0.25) ? pick(['stache', 'beard', 'goatee', 'stubble', 'chops'] as const) : 'none',
-    accessory: 'none',
-    exaggerate: 0.35 + rand() * 0.5,
+  const accessory = rand() < 0.3 ? pick(ACCESSORIES.slice(1)) : 'none';
+  return toClassic({
+    skin: pick(CLASSIC_SKINS),
+    hair: pick(CLASSIC_HAIRS),
+    hairStyle: pick(CLASSIC.hairStyle),
+    faceShape: pick(CLASSIC.faceShape),
+    eyes: pick(CLASSIC.eyes),
+    brows: pick(CLASSIC.brows),
+    mouth: pick(CLASSIC.mouth),
+    nose: pick(CLASSIC.nose),
+    glasses: rand() < 0.3 ? pick(CLASSIC.glasses.slice(1)) : 'none',
+    facialHair: rand() < 0.3 ? pick(CLASSIC.facialHair.slice(1)) : 'none',
+    accessory,
+    exaggerate: 0.3 + rand() * 0.5,
     jersey: { league: 'NONE', abbr: label.slice(0, 3).toUpperCase(), primary, secondary, number: Math.floor(rand() * 99) + 1 },
-    eyeColor: pick(EYE_COLORS),
-    eyeSize: 0.3 + rand() * 0.6,
-    freckles: chance(0.25),
-    blush: chance(0.7),
-    outfit: chance(0.6) ? 'jersey' : pick(['hoodie', 'tracksuit', 'tee', 'suit', 'overalls'] as const),
-    outfitColor: pick(OUTFIT_COLORS),
-    headwear: chance(0.35) ? pick(['cap', 'backcap', 'beanie', 'headband', 'cowboy', 'catears', 'crown'] as const) : 'none',
-    extras,
-    build: pick(BUILDS),
-    legs: 'normal',
-    shoes: pick(['sneakers', 'sneakers', 'boots', 'socks'] as const),
-    personality: pick(PERSONALITIES),
-  };
-}
-
-/** "Make me goofy": keeps who you are (skin, jersey) and piles on absurd choices. */
-export function goofyAvatar(base: AvatarParams, rand: () => number = Math.random): AvatarParams {
-  const pick = pickFrom(rand);
-  const chance = (p: number) => rand() < p;
-  const extras = [...new Set([pick(GOOFY.extras), ...(chance(0.6) ? [pick(GOOFY.extras)] : []), ...(chance(0.4) ? [pick(EXTRAS)] : [])])].slice(0, MAX_EXTRAS);
-  return {
-    ...base,
-    hairStyle: chance(0.8) ? pick(GOOFY.hairStyle) : base.hairStyle,
-    hair: chance(0.4) ? pick(HAIR_COLORS) : base.hair,
-    eyes: pick(GOOFY.eyes),
-    brows: pick(GOOFY.brows),
-    mouth: pick(GOOFY.mouth),
-    nose: chance(0.5) ? pick(GOOFY.nose) : base.nose,
-    glasses: chance(0.6) ? pick(GOOFY.glasses) : 'none',
-    facialHair: chance(0.5) ? pick(GOOFY.facialHair) : base.facialHair,
-    outfit: chance(0.75) ? pick(GOOFY.outfit) : base.outfit,
-    outfitColor: pick(OUTFIT_COLORS),
-    headwear: chance(0.8) ? pick(GOOFY.headwear) : base.headwear,
-    extras,
-    exaggerate: 1.1 + rand() * 0.4,
-    eyeSize: chance(0.5) ? 0 : 1,
-    legs: pick(['tiny', 'long'] as const),
-    shoes: chance(0.6) ? 'huge' : base.shoes,
-    build: pick(BUILDS),
-    personality: pick(GOOFY.personality),
-    freckles: chance(0.5),
-  };
+    eyeColor: '#4a3426', eyeSize: 0.5, freckles: false, blush: true, outfit: 'jersey', outfitColor: OUTFIT_COLORS[0],
+    headwear: accessory, extras: [], build: 'regular', legs: 'normal', shoes: 'sneakers', personality: 'chill',
+  });
 }

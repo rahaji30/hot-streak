@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanAvatar, goofyAvatar, randomAvatar, EXTRAS, MAX_EXTRAS } from '@hs/protocol';
+import { CLASSIC, cleanAvatar, randomAvatar, toClassic, EXTRAS, MAX_EXTRAS } from '@hs/protocol';
 import { TEAMS } from '../../web/src/lib/teams';
 
 const v1 = {
@@ -28,15 +28,24 @@ describe('character data', () => {
     expect(cleanAvatar({ ...v1, jersey: { ...v1.jersey, league: 'NONE', abbr: 'SAR' } })!.jersey.league).toBe('NONE');
   });
 
-  it('random and goofy characters are always valid (cleanAvatar leaves them unchanged)', () => {
+  it('random characters are valid and only use the original option set, always in their jersey', () => {
     for (let i = 0; i < 300; i++) {
       const r = randomAvatar(Math.random, 'Pat');
       expect(cleanAvatar(r)).toEqual(r);
-      const g = goofyAvatar(r);
-      expect(cleanAvatar(g)).toEqual(g);
-      expect(g.jersey).toEqual(r.jersey); // goofy never touches your team
-      expect(g.exaggerate).toBeGreaterThan(1);
+      expect(r.outfit).toBe('jersey');
+      for (const k of Object.keys(CLASSIC) as (keyof typeof CLASSIC)[]) expect((CLASSIC[k] as readonly string[]).includes(r[k])).toBe(true);
     }
+  });
+
+  it('toClassic folds newer choices back onto the original set without touching the jersey', () => {
+    const fancy = cleanAvatar({ ...v1, hairStyle: 'mullet', outfit: 'banana', headwear: 'cone', extras: ['plunger'], eyes: 'star' })!;
+    const c = toClassic(fancy);
+    expect(c.outfit).toBe('jersey');
+    expect(c.hairStyle).toBe('long');
+    expect(c.extras).toEqual([]);
+    expect(c.eyes).toBe('dots');
+    expect(c.accessory).toBe('cap');
+    expect(c.jersey).toEqual(v1.jersey);
   });
 
   it('rejects junk and caps extras', () => {
