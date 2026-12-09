@@ -68,7 +68,11 @@ Every spacing value is a multiple of 4 (corner radii are their own scale, below)
 
 ## Characters
 
-Players are chibi characters drawn by `Chibi` (`packages/ui/src/atoms/Chibi.tsx`) from structured data (`AvatarParams` in `@hs/protocol`). No images are stored. **This is shaded 2D SVG (2.5D), not 3D:** radial lighting, rim highlights and a thin toy outline give a vinyl-figure look.
+Players are **real 3D** chibi characters, built procedurally with three.js from structured data (`AvatarParams` in `@hs/protocol`): `packages/ui/src/three/model.ts`. Every part is lit geometry (a big rounded head, a lathe-turned jersey torso, capsule limbs, glossy eyes, sculpted hair) with clearcoat "vinyl toy" materials, studio lighting (warm key, purple rim, environment reflections) and a soft contact shadow. No images are stored.
+
+- **Rendering** (`three/stage.ts`): one shared WebGL renderer draws everything. Live, animated characters (builder preview, TV lineup, champion) are drawn at ~30 fps and can be dragged to spin around. Small heads (leaderboards, avatar discs) are rendered once and cached as images, so a TV full of players stays fast and never hits the browser's WebGL limit.
+- **Fallback:** devices without WebGL get the flat SVG chibi (`atoms/ChibiFlat.tsx`), so nobody is locked out.
+- **Dev check:** run `pnpm --filter @hs/web dev` and open `/chibi-lab.html` to see a lineup, avatar discs and every reaction face.
 
 - **Choices (the original set):** skin, hair colour, 8 hairstyles, 4 face shapes, 4 eyes, 3 brows, 4 noses, 4 mouths, glasses, facial hair, one extra (cap, headband, crown), head size, and the team jersey with number as the last step. There is no outfit choice: everyone wears their jersey. These are `CLASSIC` in the protocol.
 - The data model can hold more (outfits, hats, extras, personality). Those values still validate so older saved characters load, but `toClassic()` folds them back onto the original set.
