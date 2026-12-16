@@ -271,7 +271,7 @@
 /* Final */
 .tvg--final { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; gap: clamp(20px, 3cqw, 64px); }
 .final__champ { display: grid; gap: 16px; justify-items: start; }
-.final__pic { width: clamp(220px, 22cqw, 420px); animation: hs-slot-in 700ms var(--hs-motion-reveal-easing); }
+.final__pic { width: clamp(220px, 22cqw, 420px); aspect-ratio: 148 / 202; animation: hs-slot-in 700ms var(--hs-motion-reveal-easing); }
 .tvg--final .hs-board__note { font-size: .62em; line-height: 1.3; }
 
 /* Host controls */
